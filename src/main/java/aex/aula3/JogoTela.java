@@ -5,37 +5,28 @@ import javax.swing.*;
 import java.awt.*;
 
 public class JogoTela {
-
-    public void exibirJanela() {
-        
-        // COMPONENTES
-        JFrame janela = new JFrame("Criação de Personagens");
-        JLabel rotulo = new JLabel("Digite o nome do Herói: ");
-        JTextField campoNome = new JTextField(15);
-        JButton botaoCadastrar = new JButton ("Cadastrar no Jogo");
-        
-        // ACOES DOS COMPONENTES
-        botaoCadastrar.addActionListener(evento -> {
-            String textoDigitado = campoNome.getText();
-            Personagem novoHeroi = new Personagem(textoDigitado);
-            System.out.println("Personagem criado!");
-            System.out.println("Nome: " + novoHeroi.nome);
-            System.out.println("Vida: " + novoHeroi.vida);
-            campoNome.setText("");
-        });
-        
-        // DESIGN DA JANELA
-        janela.setLayout(new FlowLayout());
-        janela.add(rotulo);
-        janela.add(campoNome);
-        janela.add(botaoCadastrar);
-        
-        // CONFIGURACOES DA JANELA
-        janela.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        janela.pack();
-        janela.setLocationRelativeTo(null);
-        janela.setVisible(true);
-        
-    } // FIM DO METODO DE EXIBICAO
+    // COMPONENTES
+    private final JFrame janela = new JFrame("Pacman");
     
-} // FIM DA CLASSE DA TELA DO JOGO
+    private final JTextArea terminal = new JTextArea();
+    
+    // CONSTRUTOR
+    public JogoTela(int altura, int largura) {
+        // Preparacao da janela
+        janela.setSize(500, 300);
+        janela.setResizable(false);
+        janela.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        
+        terminal.setEditable(false);
+        
+        terminal.setColumns(largura);
+        terminal.setRows(altura);
+        
+        janela.add(terminal);
+        janela.setVisible(true);
+    }
+    
+    public void renderizarTela(String mapaStr) {        
+        terminal.setText(mapaStr);
+    }
+}
