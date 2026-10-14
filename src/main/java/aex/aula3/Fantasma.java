@@ -10,6 +10,28 @@ package aex.aula3;
  */
 public class Fantasma {
     // LOCALIZACAO NA TELA:
-    private int x = 0;
-    private int y = 0;
+    protected int x = 0;
+    protected int y = 0;
+    
+    protected char cor = ' ';
+    
+    public Fantasma(int x, int y, char cor) {
+        this.x = x;
+        this.y = y;
+        this.cor = cor;
+    }
+    
+    public void andar(char[][] mapa){}
+    
+    public int getY(){
+        return y;
+    }
+    
+    public int getX(){
+        return x;
+    }
+    
+    public char getCor(){
+        return cor;
+    }
 }

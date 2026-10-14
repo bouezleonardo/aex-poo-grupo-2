@@ -21,12 +21,12 @@ public class Pacman {
     
     // ANDAR PARA CIMA:
     public void andarCima() {
-        y+=1;
+        y-=1;
     }
     
     // ANDAR PARA BAIXO:
     public void andarBaixo() {
-        y-=1;
+        y+=1;
     }
     
     // ANDAR PARA CIMA:
