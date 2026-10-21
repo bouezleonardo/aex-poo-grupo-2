@@ -14,12 +14,31 @@ public class FantasmaVermelho extends Fantasma {
     }
     
     @Override
-    public void andar(char[][] mapa){
-      if (y > 0 && x < mapa[0].length - 1){
-        if (mapa[y][x] != '|'){ 
-            x += 1;
-            y -= 1;
+    public void andar(char[][] mapa, int pacmanX, int pacmanY) {
+        int novoX = x;
+        int novoY = y;
+
+        // Tenta andar na horizontal
+        if (x < pacmanX) {
+            novoX++;
+        } else if (x > pacmanX) {
+            novoX--;
         }
-      }
+
+        if (novoX != x && mapa[y][novoX] != '#') {
+            x = novoX;
+            return;
+        }
+
+        // Tenta andar na vertical
+        if (y < pacmanY) {
+            novoY++;
+        } else if (y > pacmanY) {
+            novoY--;
+        }
+
+        if (novoY != y && mapa[novoY][x] != '|') {
+            y = novoY;
+        }
     }
 }

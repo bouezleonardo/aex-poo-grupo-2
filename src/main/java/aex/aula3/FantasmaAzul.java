@@ -14,7 +14,7 @@ public class FantasmaAzul extends Fantasma {
     }
     
     @Override
-    public void andar(char[][] mapa){  
+    public void andar(char[][] mapa, int pacmanX, int pacmanY){
         if (y < mapa.length - 1 && x < mapa[0].length - 1){
             if (mapa[y][x] != '|'){ 
                 x += 1;

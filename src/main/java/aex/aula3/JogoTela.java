@@ -1,5 +1,6 @@
 package aex.aula3;
 
+import java.awt.Font;
 import javax.swing.*;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
@@ -13,7 +14,7 @@ public class JogoTela implements KeyListener {
 
     public JogoTela(int altura, int largura) {
 
-        janela.setSize(500, 300);
+        janela.setSize(500, 1000);
         janela.setResizable(false);
         janela.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
@@ -21,7 +22,9 @@ public class JogoTela implements KeyListener {
 
         terminal.setColumns(largura);
         terminal.setRows(altura);
-
+        
+        terminal.setFont(new Font("Monospaced", Font.PLAIN, 12));
+        
         // Ativa o teclado
         terminal.addKeyListener(this);
         terminal.setFocusable(true);

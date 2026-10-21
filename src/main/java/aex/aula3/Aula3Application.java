@@ -12,25 +12,56 @@ public class Aula3Application {
         static int vidas = 3;
         
         // Tamanho do mapa
-        static int altura = 10;
-        static int largura = 40;
+        static int altura = 26;
+        static int largura = 28;
         
         // Quantidade de fantasmas
         static int qnt_fantasmas = 2;
         
         // Mapa do jogo
         static char[][] mapa = new char[altura][largura];
-        
+             
         // Tela do jogo
         static JogoTela tela = new JogoTela(altura, largura);
         
+        // Posicao de spawn do pacman
+        static final int pacmanSpawnX = 13;
+        static final int pacmanSpawnY = altura/2+7;
+        
+        static final char[][] mapaPadrao = {
+                "############################".toCharArray(),
+                "#............##............#".toCharArray(),
+                "#.####.#####.##.#####.####.#".toCharArray(),
+                "#o####.#####.##.#####.####o#".toCharArray(),
+                "#..........................#".toCharArray(),
+                "#.####.##.########.##.####.#".toCharArray(),
+                "#......##....##....##......#".toCharArray(),
+                "######.##### ## #####.######".toCharArray(),
+                "     #.##### ## #####.#      ".toCharArray(),
+                "     #.##          ##.#     ".toCharArray(),
+                "     #.## ###--### ##.#     ".toCharArray(),
+                "######.## #      # ##.######".toCharArray(),
+                "      .   #      #   .      ".toCharArray(),
+                "######.## #      # ##.######".toCharArray(),
+                "     #.## ######## ##.#     ".toCharArray(),
+                "     #.##          ##.#     ".toCharArray(),
+                "     #.## ######## ##.#     ".toCharArray(),
+                "######.## ######## ##.######".toCharArray(),
+                "#............##............#".toCharArray(),
+                "#.####.#####.##.#####.####.#".toCharArray(),
+                "#o..##................##..o#".toCharArray(),
+                "###.##.##.########.##.##.###".toCharArray(),
+                "#......##....##....##......#".toCharArray(),
+                "#.##########.##.##########.#".toCharArray(),
+                "#..........................#".toCharArray(),
+                "############################".toCharArray()
+            };
+        
         // LIMPA O MAPA
-        static void limparCenario(){
+        static void limparCenario(){            
             for(int y = 0;y < altura;++y){
                 for(int x = 0;x < largura;++x){
-                    mapa[y][x] = '.';
-                    mapa[4][35] = '|';
-                    
+                    mapa[y][x] = mapaPadrao[y][x];
                 }
             }
         }
@@ -54,13 +85,13 @@ public class Aula3Application {
            
 	public static void main(String[] args) {
             // Inicializa o personagem
-            Pacman pacman = new Pacman(largura/2, altura/2);
+            Pacman pacman = new Pacman(pacmanSpawnX, pacmanSpawnY);
             
             // Inicializa o fantasma
             Fantasma fantasmas[] = new Fantasma[qnt_fantasmas];
             
-            fantasmas[0] = new FantasmaAzul(largura/2, altura/2);
-            fantasmas[1] = new FantasmaVermelho(largura/2-1, altura/2-1);
+            fantasmas[0] = new FantasmaAzul(largura/2, altura/2+1);
+            fantasmas[1] = new FantasmaVermelho(0, 0);
             
             // Inicializa o cenario
             limparCenario();
@@ -74,9 +105,6 @@ public class Aula3Application {
                 int y = pacman.getY();
                 int x = pacman.getX();
                 
-                // Incluir pacman no mapa
-                mapa[y][x] = 'c';
-                
                 // Incluir fantasmas no mapa
                 for(int i = 0;i < qnt_fantasmas;++i){
                     int x_fantasma = fantasmas[i].getX();
@@ -84,6 +112,9 @@ public class Aula3Application {
                     mapa[y_fantasma][x_fantasma] = fantasmas[i].getCor();    
                 }
            
+                // Incluir pacman no mapa
+                mapa[y][x] = 'c';
+                
                 // Renderizar cenario
                 renderizarCenario();
                 
@@ -99,55 +130,49 @@ public class Aula3Application {
 
                 // Input do usuario
                 char tecla = tela.getTecla();
-                if (tecla == 'w') {
-                    direcao = 'w';
-                    if (y > 0 ){
-                            y -= 1;
+                
+                if(tecla == 'w') {
+                    direcao = 'w';                       
+                } else if (tecla == 's') {  
+                    direcao = 's';
+                } else if (tecla == 'a') {      
+                    direcao = 'a';                      
+                } else if (tecla == 'd') {
+                    direcao = 'd'; 
+                }       
+                
+                if(direcao == 'w' && y > 0) {                
+                    y -= 1;
+                } else if (direcao == 's' && y < altura - 1) {
+                    y += 1;
+                } else if (direcao == 'a' && x > 0) {
+                    x -= 1;
+                } else if (direcao == 'd' && x < largura - 1) {
+                    x += 1;
+                }
+                
+                if (mapa[y][x] != '#'){ 
+                    if (direcao == 'w' && pacman.getY() > 0) {
+                      pacman.andarCima();
                     }
-                }
-                if (tecla == 's') {
-                   direcao = 's';
-                   if (y < altura - 1){
-                        y += 1;
-                   }
-                }
 
-                if (tecla == 'a') {
-                        direcao = 'a';
-                        if (x > 0 ){
-                                x -= 1;
-                        }
+                    if (direcao == 's'&& pacman.getY() < altura - 1) {
+                      pacman.andarBaixo();
+                    }
 
-                }
+                    if (direcao == 'a'&& pacman.getX() > 0) {
+                      pacman.andarEsquerda();
+                    }
 
-                if (tecla == 'd') {
-                        direcao = 'd';
-                        if ( x < largura - 1){
-                                x += 1;
-                        }
-                }
-                if (mapa[y][x] != '|'){ 
-                        if (direcao == 'w' && pacman.getY() > 0) {
-                          pacman.andarCima();
-                        }
-
-                         if (direcao == 's'&& pacman.getY() < altura - 1 ) {
-                          pacman.andarBaixo();
-                        }
-
-                          if (direcao == 'a'&& pacman.getX() > 0) {
-                          pacman.andarEsquerda();
-                        }
-
-                        if (direcao == 'd'&& pacman.getX() < largura - 1 ) {
-                          pacman.andarDireita();
-                        }
+                    if (direcao == 'd'&& pacman.getX() < largura - 1) {
+                      pacman.andarDireita();
+                    }
                 }
                 tela.limparTecla();
                 
                 // Movimento dos fantasmas
                 for(int i = 0;i < qnt_fantasmas;++i){
-                    fantasmas[i].andar(mapa);
+                    fantasmas[i].andar(mapa, pacman.getX(), pacman.getY());
                 }
         }
     }

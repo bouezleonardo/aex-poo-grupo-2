@@ -21,7 +21,7 @@ public class Fantasma {
         this.cor = cor;
     }
     
-    public void andar(char[][] mapa){}
+    public void andar(char[][] mapa, int pacmanX, int pacmanY){}
     
     public int getY(){
         return y;
