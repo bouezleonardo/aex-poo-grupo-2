@@ -1,0 +1,47 @@
+Fantasma preso na casa - diagnostico e correcao
+
+PROBLEMA
+Depois de perder uma vida, os fantasmas voltavam para casa (13,9 e 13,12) e
+nunca mais saiam. So voltavam a funcionar com um reinicio completo.
+
+CAUSA 1 - o vermelho
+Ele persegue na horizontal e depois na vertical. Na casa dos fantasmas:
+
+    12,11  ###--###   <- porta, so no topo
+    13,11  #       #
+    12,12  #   B   #   <- nasce em 13,12
+    13,12  #       #   <- chegou aqui
+    14,12  #########
+
+Com o pacman em 13,20 (logo abaixo), o passo vertical sempre acerta a parede
+de baixo. O passo horizontal alterna 12,13 <-> 13,13 para sempre. A saida
+fica em 13,9, no topo - e ele nunca tentava ir para cima.
+
+CAUSA 2 - o azul
+Andava em frente sempre que o corredor permitisse, e a casa e um anel: ele
+dava a volta e voltava para o mesmo ponto, indefinidamente.
+
+CORRECAO
+
+FantasmaVermelho
+  - quando nao consegue andar 2 vezes seguidas, comeca a "contornar":
+    escolhe a saida menos visitada e nao volta para a direcao que falhou;
+  - continua contornando por 20 passos (PASSOS_CONTORNANDO), senao
+    volta a perseguir no meio do caminho e entra na casa de novo;
+  - guarda em visitas[][] por onde ja passou, para nao repetir o caminho.
+
+FantasmaAzul
+  - quando esta no bloco 11..13 x 11..13 (interior da casa), ignora a
+    perseguicao e vai direto para a saida, pela celula livre menos visitada;
+  - sai desse modo assim que coloca os pés fora da casa.
+
+RESULTADO (30 rodadas de teste, cada uma simulando uma vida)
+
+  azul saiu da casa:     30/30
+  vermelho saiu da casa: 30/30
+
+  Antes: 0/20. Os dois ficavam parados dentro da casa para sempre.
+
+ARQUIVOS ALTERADOS
+  src/main/java/aex/aula3/FantasmaVermelho.java
+  src/main/java/aex/aula3/FantasmaAzul.java
