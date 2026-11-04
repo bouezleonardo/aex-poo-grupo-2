@@ -12,8 +12,8 @@ public class Aula3Application {
         static int vidas = 3;
         
         // Tamanho do mapa
-        static int altura = 26;
-        static int largura = 28;
+        static final int altura = 26;
+        static final int largura = 28;
         
         // Quantidade de fantasmas
         static int qnt_fantasmas = 2;
@@ -28,7 +28,7 @@ public class Aula3Application {
         static final int pacmanSpawnX = 13;
         static final int pacmanSpawnY = altura/2+7;
         
-        static final char[][] mapaPadrao = {
+        static char[][] mapaPadrao = {
                 "############################".toCharArray(),
                 "#............##............#".toCharArray(),
                 "#.####.#####.##.#####.####.#".toCharArray(),
