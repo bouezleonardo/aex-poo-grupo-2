@@ -1,28 +1,33 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package aex.aula3;
 
-/**
- * Fantasma rosa: persegue um ponto um pouco ATRAS do pacman.
- *
- * Ele usa a mesma logica do vermelho (perseguir + contornar), mas mira
- * 4 celulas a esquerda do pacman. Na pratica ele tenta cortar o caminho
- * por tras, em vez de ir direto em cima.
- */
-public class FantasmaRosa extends FantasmaVermelho {
+import java.awt.Point;
 
-    // Quantas celulas atras do pacman ele mira
-    private static final int ATRASO = 4;
+/** Pinky prepara uma emboscada no corredor para onde o Pac-Man esta indo. */
+public class FantasmaRosa extends Fantasma {
+    private static final int ANTECIPACAO = 4;
 
     public FantasmaRosa(int x, int y) {
-        super(x, y);
-        this.cor = 'r';
+        super(x, y, 'r');
+    }
+
+    @Override
+    public void andar(char[][] mapa, Pacman pacman) {
+        if (assustado) {
+            fugir(mapa, pacman.getX(), pacman.getY());
+            return;
+        }
+        Point alvo = new Point(pacman.getX(), pacman.getY());
+        for (int i = 0; i < ANTECIPACAO; i++) {
+            Point proximo = Labirinto.destino(mapa, alvo.x, alvo.y, pacman.getDirecao());
+            if (proximo == null) break;
+            alvo = proximo;
+        }
+        andarPelasDistancias(mapa, Labirinto.distanciasAte(mapa, alvo.x, alvo.y), false);
     }
 
     @Override
     public void andar(char[][] mapa, int pacmanX, int pacmanY) {
-        super.andar(mapa, pacmanX - ATRASO, pacmanY);
+        // Sem direcao informada, vale a direcao inicial do Pac-Man (esquerda).
+        andar(mapa, new Pacman(pacmanX, pacmanY));
     }
 }

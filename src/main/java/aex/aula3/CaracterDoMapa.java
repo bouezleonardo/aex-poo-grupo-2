@@ -7,6 +7,7 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import javax.swing.JComponent;
 
 /**
@@ -33,18 +34,32 @@ public class CaracterDoMapa extends JComponent {
     public static final Color COR_VERMELHO = new Color(0xFF2222);
     public static final Color COR_AZUL = new Color(0x33AAFF);
     public static final Color COR_ROSA = new Color(0xFF99CC);
+    public static final Color COR_LARANJA = new Color(0xFF9900);
     public static final Color COR_ASSUSTADO = new Color(0x4444FF);
     public static final Color COR_PASTILHA = new Color(0xFFDDAA);
     public static final Color COR_ESPECIAL = new Color(0xFFFF88);
 
     private char caracter;
-    // Guarda a direcao de quem anda nesta celula ('c' usa a do pacman,
-    // 'v'/'a'/'r' a do fantasma da vez). Serve para girar o sprite.
+    // Direcao do personagem que ocupa esta celula.
     private char direcao = ' ';
     private final Font fonte;
     private final int larguraCelula;
     private final int alturaCelula;
     private boolean parede;
+    private Tema tema = Tema.CLASSICO;
+    private int bordas;
+
+    void setTema(Tema tema) {
+        this.tema = tema;
+        repaint();
+    }
+
+    void setBordas(int bordas) {
+        if (this.bordas != bordas) {
+            this.bordas = bordas;
+            repaint();
+        }
+    }
 
     public CaracterDoMapa(char caracter, Font fonte, int larguraCelula, int alturaCelula) {
         this.caracter = caracter;
@@ -53,9 +68,9 @@ public class CaracterDoMapa extends JComponent {
         this.alturaCelula = alturaCelula;
         this.parede = false;
 
-        // Sem isso a celula encolhe e o mapa sai achatado
+        // As medidas de referencia sao usadas para desenhar em qualquer escala.
         setPreferredSize(new Dimension(larguraCelula, alturaCelula));
-        setMinimumSize(new Dimension(larguraCelula, alturaCelula));
+        setOpaque(true);
     }
 
     /** Troca o caracter desta celula e pede para redesenhar. */
@@ -65,7 +80,7 @@ public class CaracterDoMapa extends JComponent {
 
     /** Troca o caracter e a direcao (para girar o sprite). */
     public void setTexto(char caracter, char direcao) {
-        if (this.caracter != caracter || this.direcao != direcao) {
+        if (this.caracter != caracter || this.direcao != direcao || caracter == 'c') {
             this.caracter = caracter;
             this.direcao = direcao;
             repaint();
@@ -91,6 +106,7 @@ public class CaracterDoMapa extends JComponent {
     @Override
     protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
+        g2.scale((double) getWidth() / larguraCelula, (double) getHeight() / alturaCelula);
 
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                 RenderingHints.VALUE_ANTIALIAS_ON);
@@ -98,44 +114,27 @@ public class CaracterDoMapa extends JComponent {
                 RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
         // Fundo sempre preto
-        g2.setColor(COR_FUNDO);
+        g2.setColor(tema.fundo);
         g2.fillRect(0, 0, larguraCelula, alturaCelula);
 
         if (parede) {
             pintarParede(g2);
+            g2.dispose();
             return;
         }
 
         switch (caracter) {
-            case 'c':
-                pintarSprite(g2, Sprites.pacman(direcao == ' ' ? 'd' : direcao));
-                if (ultimoSpriteNulo) pintarPacman(g2);
-                return;
-            case 'v':
-                pintarSprite(g2, Sprites.fantasma('v', direcao));
-                if (ultimoSpriteNulo) pintarFantasma(g2, COR_VERMELHO);
-                return;
-            case 'a':
-                pintarSprite(g2, Sprites.fantasma('a', direcao));
-                if (ultimoSpriteNulo) pintarFantasma(g2, COR_AZUL);
-                return;
-            case 'r':
-                pintarSprite(g2, Sprites.fantasma('r', direcao));
-                if (ultimoSpriteNulo) pintarFantasma(g2, COR_ROSA);
-                return;
-            case 'x':
-                pintarSprite(g2, Sprites.fantasma('x', direcao));
-                if (ultimoSpriteNulo) pintarFantasma(g2, COR_ASSUSTADO);
-                return;
+            case 'c': case 'v': case 'a': case 'r': case 'l': case 'x':
+                Sprites.desenharPersonagem(g2, caracter, direcao, larguraCelula, alturaCelula, System.nanoTime());
+                break;
             case '.':
-                pintarPastilha(g2, false);
-                return;
             case 'o':
-                pintarPastilha(g2, true);
-                return;
+            case 'O':
+                pintarPastilha(g2);
+                break;
             case '-':
                 pintarPorta(g2);
-                return;
+                break;
             default:
                 pintarTexto(g2);
         }
@@ -150,112 +149,38 @@ public class CaracterDoMapa extends JComponent {
         int sobraX = (int) Math.round(larguraCelula * espaco);
         int sobraY = (int) Math.round(alturaCelula * espaco);
 
-        g2.setColor(COR_PAREDE);
+        g2.setColor(tema.parede);
         g2.fillRect(sobraX, sobraY,
                 Math.max(1, larguraCelula - sobraX * 2),
                 Math.max(1, alturaCelula - sobraY * 2));
+
+        int tracado = Math.max(1, Math.min(larguraCelula, alturaCelula) / 12);
+        g2.setColor(tema.contorno);
+        if ((bordas & 1) != 0) g2.fillRect(0, 0, larguraCelula, tracado);
+        if ((bordas & 2) != 0) g2.fillRect(0, alturaCelula - tracado, larguraCelula, tracado);
+        if ((bordas & 4) != 0) g2.fillRect(0, 0, tracado, alturaCelula);
+        if ((bordas & 8) != 0) g2.fillRect(larguraCelula - tracado, 0, tracado, alturaCelula);
     }
 
-    // Sprite (imagem): desenha cobrindo a celula inteira.
-    // Se a imagem for null, marca para o desenho vetor entrar no lugar.
-    private boolean ultimoSpriteNulo = false;
-
-    private void pintarSprite(Graphics2D g2, java.awt.image.BufferedImage sprite) {
-        if (sprite == null) {
-            ultimoSpriteNulo = true;
-            return;
-        }
-
-        ultimoSpriteNulo = false;
-        g2.drawImage(sprite, 0, 0, larguraCelula, alturaCelula, null);
-    }
-
-    // PACMAN: um circulo amarelo com a boca aberta
-    private void pintarPacman(Graphics2D g2) {
-        int margem = Math.max(1, larguraCelula / 8);
-
-        g2.setColor(COR_PACMAN);
-        g2.fillOval(margem, margem, larguraCelula - margem * 2, alturaCelula - margem * 2);
-
-        // Boca: um triangulo preto apontando para a direita
-        g2.setColor(COR_FUNDO);
-
-        int meioY = alturaCelula / 2;
-        int pontaX = larguraCelula - margem;
-        int meioX = larguraCelula / 2;
-
-        g2.fillPolygon(
-            new int[]{meioX, pontaX, meioX},
-            new int[]{meioY - alturaCelula / 4, meioY, meioY + alturaCelula / 4},
-            3);
-    }
-
-    // FANTASMA: corpo arredondado em cima, ondulado embaixo, com dois olhos
-    private void pintarFantasma(Graphics2D g2, Color cor) {
-        int margem = Math.max(1, larguraCelula / 8);
-        int larg = larguraCelula - margem * 2;
-        int alt = alturaCelula - margem * 2;
-
-        g2.setColor(cor);
-
-        // Cabeca: metade de cima arredondada
-        g2.fillArc(margem, margem, larg, alt, 0, 180);
-        g2.fillRect(margem, margem + alt / 2, larg, alt / 2 + (alturaCelula - margem * 2 - alt));
-
-        // Saia ondulada: 3 pontas embaixo
-        int baseY = alturaCelula - margem;
-        int onda = larg / 3;
-
-        for (int i = 0; i < 3; ++i) {
-            int x0 = margem + i * onda;
-            g2.fillPolygon(
-                new int[]{x0, x0 + onda / 2, x0 + onda},
-                new int[]{baseY, baseY - alturaCelula / 6, baseY},
-                3);
-        }
-
-        // Olhos: dois brancos com a pupila azul
-        g2.setColor(Color.WHITE);
-
-        int olhoLarg = Math.max(2, larg / 5);
-        int olhoAlt = Math.max(2, alt / 4);
-        int olhoY = margem + alt / 4;
-
-        int olhoEsqX = margem + larg / 4 - olhoLarg / 2;
-        int olhoDirX = margem + larg * 3 / 4 - olhoLarg / 2;
-
-        g2.fillOval(olhoEsqX, olhoY, olhoLarg, olhoAlt);
-        g2.fillOval(olhoDirX, olhoY, olhoLarg, olhoAlt);
-
-        g2.setColor(new Color(0x2244AA));
-        g2.fillOval(olhoEsqX + olhoLarg / 3, olhoY + olhoAlt / 3, olhoLarg / 3, olhoAlt / 3);
-        g2.fillOval(olhoDirX + olhoLarg / 3, olhoY + olhoAlt / 3, olhoLarg / 3, olhoAlt / 3);
-    }
-
-    // PASTILHA: bolinha pequena; ESPECIAL: bolinha grande que pisca.
-    // Os tamanhos sao fracao da MENOR dimensao da celula, para a bolinha
-    // nunca ficar microscopica nem estourar a celula.
-    private void pintarPastilha(Graphics2D g2, boolean especial) {
-        // Pisca: metade do tempo some (o jogo liga e desliga para piscar)
-        if (especial && Aula3Application.piscarEspecial()) {
-            return;
-        }
-
-        g2.setColor(especial ? COR_ESPECIAL : COR_PASTILHA);
-
+    // A estrela pulsa entre dois tamanhos e continua visivel nos dois quadros.
+    private void pintarPastilha(Graphics2D g2) {
+        boolean especial = caracter != '.';
         int menor = Math.min(larguraCelula, alturaCelula);
-        int diametro;
-
-        if (especial) {
-            diametro = Math.max(8, menor * 2 / 3);
-        } else {
-            diametro = Math.max(4, menor / 2);
-        }
-
+        int diametro = switch (caracter) {
+            case 'o' -> Math.max(8, menor * 2 / 3);
+            case 'O' -> Math.max(6, menor / 2);
+            default -> Math.max(4, menor / 3);
+        };
         int x = (larguraCelula - diametro) / 2;
         int y = (alturaCelula - diametro) / 2;
-
-        g2.fillOval(x, y, diametro, diametro);
+        BufferedImage sprite = especial ? Sprites.PODER : Sprites.PASTILHA;
+        if (sprite != null) {
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+            g2.drawImage(sprite, x, y, diametro, diametro, null);
+        } else {
+            g2.setColor(especial ? COR_ESPECIAL : COR_PASTILHA);
+            g2.fillOval(x, y, diametro, diametro);
+        }
     }
 
     // PORTA DA CASA: uma linha branca fina no meio da celula

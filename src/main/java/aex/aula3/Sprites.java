@@ -1,5 +1,7 @@
 package aex.aula3;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
 import java.awt.geom.AffineTransform;
 import java.awt.image.AffineTransformOp;
 import java.awt.image.BufferedImage;
@@ -13,26 +15,29 @@ import javax.imageio.ImageIO;
  * As imagens estao em src/main/resources/sprites/. Se alguma nao for
  * encontrada, devolve null e o CaracterDoMapa desenha o vetor de antes.
  *
- * O pacman da imagem olha para a direita; os fantasmas olham para a
- * esquerda. A rotacao acerta isso para cada direcao ('w', 's', 'a', 'd').
+ * O Pac-Man e os fantasmas vermelho, azul e rosa olham para a direita
+ * nos PNGs originais. O laranja olha para a esquerda.
  */
 public class Sprites {
 
-    public static final BufferedImage PACMAN = carregar("pacman.png");
-    public static final BufferedImage VERMELHO = carregar("vermelho.png");
-    public static final BufferedImage AZUL = carregar("azul.png");
-    public static final BufferedImage ROSA = carregar("rosa.png");
+    private static final BufferedImage[][] MORDIDA = criarMordida();
+    public static final BufferedImage PACMAN = MORDIDA[0][6];
+
+
+
+    public static final BufferedImage LARANJA = carregarFantasmaBase();
+    public static final BufferedImage VERMELHO = fantasmaColorido(0xff2222);
+    public static final BufferedImage AZUL = fantasmaColorido(0x32caff);
+    public static final BufferedImage ROSA = fantasmaColorido(0xff95ca);
+    static final int INTERVALO_MORDIDA_MS = 20;
     public static final BufferedImage ASSUSTADO = carregar("assustado.png");
+    public static final BufferedImage PASTILHA = carregar("pastilha.png");
+    public static final BufferedImage PODER = carregar("poder.png");
 
-    // Pacman ja girado para cada direcao (calculado uma vez so)
-    private static BufferedImage pacmanCima;
-    private static BufferedImage pacmanBaixo;
-    private static BufferedImage pacmanEsquerda;
-
-    // Fantasmas espelhados (original olha para a esquerda)
-    private static BufferedImage vermelhoDir;
-    private static BufferedImage azulDir;
-    private static BufferedImage rosaDir;
+    private static final BufferedImage VERMELHO_ESQUERDA = espelhar(VERMELHO);
+    private static final BufferedImage AZUL_ESQUERDA = espelhar(AZUL);
+    private static final BufferedImage ROSA_ESQUERDA = espelhar(ROSA);
+    private static final BufferedImage LARANJA_DIREITA = espelhar(LARANJA);
 
     private static BufferedImage carregar(String nome) {
         try {
@@ -52,98 +57,180 @@ public class Sprites {
         }
     }
 
-    // PACMAN conforme a direcao ('d' e o original, boca para a direita)
+    private static BufferedImage carregarFantasmaBase() {
+        BufferedImage imagem = carregar("laranja.png");
+        if (imagem == null) return null;
+        // Os quatro fantasmas usam esta arte de 24 x 24, com um corpo de 14 x 14.
+        // Duas linhas transparentes em cada borda dão folga dentro do corredor.
+        return imagem.getSubimage(3, 3, 18, 18);
+    }
+
+    // Cada linha guarda uma direcao. A sequencia fecha, abre e fecha a boca.
+    private static BufferedImage[][] criarMordida() {
+        int[] aberturas = {0, 8, 22, 40, 58, 72, 80, 72, 58, 40, 22, 8};
+        BufferedImage[][] quadros = new BufferedImage[4][aberturas.length];
+        for (int lado = 0; lado < 4; lado++) {
+            for (int i = 0; i < aberturas.length; i++) {
+                BufferedImage imagem = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+                java.awt.Graphics2D g = imagem.createGraphics();
+                g.setColor(new java.awt.Color(0xFFDC00));
+                g.fillArc(2, 2, 28, 28, lado * 90 + aberturas[i] / 2, 360 - aberturas[i]);
+                g.dispose();
+                quadros[lado][i] = imagem;
+            }
+        }
+        return quadros;
+    }
+
     public static BufferedImage pacman(char direcao) {
-        if (PACMAN == null) {
-            return null;
-        }
-
-        if (direcao == 'a') {
-            if (pacmanEsquerda == null) {
-                pacmanEsquerda = girar(PACMAN, 180);
-            }
-            return pacmanEsquerda;
-        }
-
-        if (direcao == 'w') {
-            if (pacmanCima == null) {
-                pacmanCima = girar(PACMAN, 270);
-            }
-            return pacmanCima;
-        }
-
-        if (direcao == 's') {
-            if (pacmanBaixo == null) {
-                pacmanBaixo = girar(PACMAN, 90);
-            }
-            return pacmanBaixo;
-        }
-
-        return PACMAN;
+        return pacman(direcao, System.nanoTime());
     }
 
-    // FANTASMA conforme o tipo ('v', 'a', 'r', 'x') e a direcao.
+    private static BufferedImage pacman(char direcao, long instante) {
+        int lado = switch (direcao) {
+            case 'w' -> 1;
+            case 'a' -> 2;
+            case 's' -> 3;
+            default -> 0;
+        };
+        return MORDIDA[lado][Math.floorMod(instante / (INTERVALO_MORDIDA_MS * 1_000_000L), MORDIDA[lado].length)];
+    }
+
+    // Troca apenas a cor do corpo, preservando os olhos e a transparencia.
+    private static BufferedImage fantasmaColorido(int cor) {
+        if (LARANJA == null) return null;
+        BufferedImage imagem = espelhar(LARANJA);
+        for (int y = 0; y < imagem.getHeight(); y++) {
+            for (int x = 0; x < imagem.getWidth(); x++) {
+                int pixel = imagem.getRGB(x, y);
+                int vermelho = (pixel >>> 16) & 255;
+                int azul = pixel & 255;
+                if ((pixel >>> 24) != 0 && vermelho - azul > 100) {
+                    imagem.setRGB(x, y, (pixel & 0xff000000) | cor);
+                }
+            }
+        }
+        return imagem;
+    }
+
+    // FANTASMA conforme o tipo ('v', 'a', 'r', 'l', 'x') e a direcao.
     // O corpo e igual para todo lado; so os olhos mudam de lado.
-    // Como a imagem olha para a esquerda, espelha quando vai para a direita.
     public static BufferedImage fantasma(char tipo, char direcao) {
-        BufferedImage original;
-        boolean paraDireita = (direcao == 'd');
-
-        if (tipo == 'v') {
-            original = VERMELHO;
-
-            if (paraDireita && original != null && vermelhoDir == null) {
-                vermelhoDir = espelhar(original);
-            }
-            return paraDireita ? vermelhoDir : original;
-        }
-
-        if (tipo == 'a') {
-            original = AZUL;
-
-            if (paraDireita && original != null && azulDir == null) {
-                azulDir = espelhar(original);
-            }
-            return paraDireita ? azulDir : original;
-        }
-
-        if (tipo == 'r') {
-            original = ROSA;
-
-            if (paraDireita && original != null && rosaDir == null) {
-                rosaDir = espelhar(original);
-            }
-            return paraDireita ? rosaDir : original;
-        }
-
-        // 'x' = assustado, nao gira
-        return ASSUSTADO;
+        return switch (tipo) {
+            case 'v' -> direcao == 'a' ? VERMELHO_ESQUERDA : VERMELHO;
+            case 'a' -> direcao == 'a' ? AZUL_ESQUERDA : AZUL;
+            case 'r' -> direcao == 'a' ? ROSA_ESQUERDA : ROSA;
+            case 'l' -> direcao == 'd' ? LARANJA_DIREITA : LARANJA;
+            default -> ASSUSTADO;
+        };
     }
 
-    // Gira a imagem em graus (90, 180 ou 270)
-    private static BufferedImage girar(BufferedImage original, int graus) {
-        double radianos = Math.toRadians(graus);
-        double seno = Math.abs(Math.sin(radianos));
-        double cosseno = Math.abs(Math.cos(radianos));
+    static void desenharPersonagem(Graphics2D g2, char tipo, char direcao, int largura, int altura, long instante) {
+        BufferedImage imagem = tipo == 'c' ? pacman(direcao, instante) : fantasma(tipo, direcao);
+        if (pintarSprite(g2, imagem, largura, altura)) return;
+        if (tipo == 'c') {
+            pintarPacman(g2, largura, altura);
+        } else {
+            Color cor = switch (tipo) {
+                case 'v' -> CaracterDoMapa.COR_VERMELHO;
+                case 'a' -> CaracterDoMapa.COR_AZUL;
+                case 'r' -> CaracterDoMapa.COR_ROSA;
+                case 'l' -> CaracterDoMapa.COR_LARANJA;
+                default -> CaracterDoMapa.COR_ASSUSTADO;
+            };
+            pintarFantasma(g2, cor, largura, altura);
+        }
+    }
 
-        int novaLargura = (int) Math.round(original.getWidth() * cosseno + original.getHeight() * seno);
-        int novaAltura = (int) Math.round(original.getWidth() * seno + original.getHeight() * cosseno);
+    // Sprite (imagem): desenha cobrindo a celula inteira, SEM distorcer.
+    // Mantem a proporcao original e centraliza: se a imagem for mais larga
+    // que a celula, sobra faixa em cima/embaixo (e vice-versa).
+    private static boolean pintarSprite(Graphics2D g2, BufferedImage sprite, int larguraCelula, int alturaCelula) {
+        if (sprite == null) {
+            return false;
+        }
 
-        BufferedImage saida = new BufferedImage(novaLargura, novaAltura, BufferedImage.TYPE_INT_ARGB);
-        AffineTransform giro = new AffineTransform();
+        int imgLarg = sprite.getWidth();
+        int imgAlt = sprite.getHeight();
 
-        giro.translate(novaLargura / 2.0, novaAltura / 2.0);
-        giro.rotate(radianos);
-        giro.translate(-original.getWidth() / 2.0, -original.getHeight() / 2.0);
+        double escala = Math.min((double) larguraCelula / imgLarg,
+                                (double) alturaCelula / imgAlt);
 
-        AffineTransformOp operacao = new AffineTransformOp(giro, AffineTransformOp.TYPE_NEAREST_NEIGHBOR);
-        operacao.filter(original, saida);
+        int destLarg = Math.max(1, (int) Math.round(imgLarg * escala));
+        int destAlt = Math.max(1, (int) Math.round(imgAlt * escala));
 
-        return saida;
+        int dx = (larguraCelula - destLarg) / 2;
+        int dy = (alturaCelula - destAlt) / 2;
+
+        g2.drawImage(sprite, dx, dy, destLarg, destAlt, null);
+        return true;
+    }
+
+    // PACMAN: um circulo amarelo com a boca aberta
+    private static void pintarPacman(Graphics2D g2, int larguraCelula, int alturaCelula) {
+        int margem = Math.max(1, larguraCelula / 8);
+
+        g2.setColor(CaracterDoMapa.COR_PACMAN);
+        g2.fillOval(margem, margem, larguraCelula - margem * 2, alturaCelula - margem * 2);
+
+        // Boca: um triangulo preto apontando para a direita
+        g2.setColor(CaracterDoMapa.COR_FUNDO);
+
+        int meioY = alturaCelula / 2;
+        int pontaX = larguraCelula - margem;
+        int meioX = larguraCelula / 2;
+
+        g2.fillPolygon(
+            new int[]{meioX, pontaX, meioX},
+            new int[]{meioY - alturaCelula / 4, meioY, meioY + alturaCelula / 4},
+            3);
+    }
+
+    // FANTASMA: corpo arredondado em cima, ondulado embaixo, com dois olhos
+    private static void pintarFantasma(Graphics2D g2, Color cor, int larguraCelula, int alturaCelula) {
+        int margem = Math.max(1, larguraCelula / 8);
+        int larg = larguraCelula - margem * 2;
+        int alt = alturaCelula - margem * 2;
+
+        g2.setColor(cor);
+
+        // Cabeca: metade de cima arredondada
+        g2.fillArc(margem, margem, larg, alt, 0, 180);
+        g2.fillRect(margem, margem + alt / 2, larg, alt / 2 + (alturaCelula - margem * 2 - alt));
+
+        // Saia ondulada: 3 pontas embaixo
+        int baseY = alturaCelula - margem;
+        int onda = larg / 3;
+
+        for (int i = 0; i < 3; ++i) {
+            int x0 = margem + i * onda;
+            g2.fillPolygon(
+                new int[]{x0, x0 + onda / 2, x0 + onda},
+                new int[]{baseY, baseY - alturaCelula / 6, baseY},
+                3);
+        }
+
+        // Olhos: dois brancos com a pupila azul
+        g2.setColor(Color.WHITE);
+
+        int olhoLarg = Math.max(2, larg / 5);
+        int olhoAlt = Math.max(2, alt / 4);
+        int olhoY = margem + alt / 4;
+
+        int olhoEsqX = margem + larg / 4 - olhoLarg / 2;
+        int olhoDirX = margem + larg * 3 / 4 - olhoLarg / 2;
+
+        g2.fillOval(olhoEsqX, olhoY, olhoLarg, olhoAlt);
+        g2.fillOval(olhoDirX, olhoY, olhoLarg, olhoAlt);
+
+        g2.setColor(new Color(0x2244AA));
+        g2.fillOval(olhoEsqX + olhoLarg / 3, olhoY + olhoAlt / 3, olhoLarg / 3, olhoAlt / 3);
+        g2.fillOval(olhoDirX + olhoLarg / 3, olhoY + olhoAlt / 3, olhoLarg / 3, olhoAlt / 3);
     }
 
     // Espelha na horizontal (esquerda vira direita)
     private static BufferedImage espelhar(BufferedImage original) {
+        if (original == null) return null;
         AffineTransform espelho = AffineTransform.getScaleInstance(-1, 1);
         espelho.translate(-original.getWidth(), 0);
 

@@ -1,532 +1,434 @@
 package aex.aula3;
 
-import java.awt.Canvas;
-import java.awt.Color;
-import java.awt.Font;
-import java.awt.FontMetrics;
-import javax.swing.*;
+import java.awt.*;
+import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
-import java.awt.event.KeyListener;
+import java.awt.event.WindowEvent;
+import java.nio.file.Path;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 
-public class JogoTela implements KeyListener {
+public class JogoTela {
+    public static final double ESCALA_PADRAO = 2.0;
+    public static final double LARGURA_EXTRA = 1.4;
+
+    private enum Menu { JOGO, INICIO, PAUSA, CONFIG_INICIO, CONFIG_PAUSA, FIM }
 
     private final JFrame janela = new JFrame("Pacman");
-    private final JPanel grade = new JPanel();
-    private final JLabel rodape = new JLabel(" ");
-
-    private final int altura;
-    private final int largura;
-    private final Font fonte;
-
-    // Tamanho da celula de um caracter
-    // Fonte base do jogo, antes da escala
-    private static final int TAMANHO_BASE = 18;
-
-        // Quantas vezes maior fica cada celula. 1.0 = tamanho de antes.
-        // 2.0 deixa cada celula em dobro: o mapa fica bem mais largo.
-        public static final double ESCALA_PADRAO = 2.0;
-
-        // Estica o mapa para os lados: multiplica SO a largura da celula.
-        // 1.0 = quadrado; 1.4 = celula 40% mais larga (mapa esticado).
-        public static final double LARGURA_EXTRA = 1.4;
-
-    // Paredes de verdade, como no mapa: '#'.
-    private static final char PAREDE = '#';
-
-    private final int celulaLargura;
-    private final int celulaAltura;
-
+    private final JPanel conteudo = new JPanel(new BorderLayout());
+    private final JPanel cabecalho = new JPanel(new BorderLayout(10, 0));
+    private final JLabel titulo = new JLabel();
+    private final JLabel pontos = new JLabel(), vidas = new JLabel(), pastilhas = new JLabel();
+    private final JLabel estado = new JLabel(), rotuloEstado = new JLabel("Poder");
+    private final JButton botaoPausa = new JButton("Pausar  [P]");
+    private final PainelDoMapa tabuleiro;
+    private final int altura, largura;
+    private final Font fonte = new Font(Font.SANS_SERIF, Font.PLAIN, 15);
+    private final Timer passos;
+    private Runnable reiniciar;
     private char tecla = ' ';
-    private boolean pausado = false;
-    private boolean pediuReinicio = false;
-    
-    // Se o jogador escolheu jogar de novo ou sair no menu de fim de jogo
-    private boolean pediuJogarDeNovo = false;
-    private boolean pediuSair = false;
-    private boolean pediuComecar = false;
-    
-    // Painel do menu (fim de jogo / vitoria)
-    private JPanel painelMenu;
+    private Menu menu = Menu.INICIO;
+    private final Path arquivoPreferencias = Path.of(System.getProperty("user.home"), ".pacman2", "visual.properties");
+    private Tema tema;
+    private boolean suave;
+    private long prazoDoPasso;
+    private int restanteMs;
+    private JCheckBox opcaoTelaCheia;
 
     public JogoTela(int altura, int largura) {
         this(altura, largura, ESCALA_PADRAO);
     }
 
-    // ESCALA: o tamanho de cada celula do mapa, em pixels.
-    // Aumentar aqui deixa o mapa maior sem mudar o jogo (o mapa continua
-    // com 26x28 celulas; o que cresce e o desenho de cada uma).
     public JogoTela(int altura, int largura, double escala) {
         this.altura = altura;
         this.largura = largura;
-        this.fonte = fonteDoMapa(escala);
+        PreferenciasVisuais preferencias = PreferenciasVisuais.carregar(arquivoPreferencias);
+        tema = preferencias.tema();
+        suave = preferencias.suave();
+        Font mono = new Font(Font.MONOSPACED, Font.PLAIN, (int) Math.round(18 * escala));
+        FontMetrics medidas = conteudo.getFontMetrics(mono);
+        int w = (int) Math.round(medidas.charWidth('m') * LARGURA_EXTRA);
+        tabuleiro = new PainelDoMapa(altura, largura, mono, w, medidas.getHeight());
+        tabuleiro.setSuave(suave);
+        passos = new Timer(Aula3Application.duracaoPulsoMs(), null);
+        passos.setRepeats(false);
 
-        FontMetrics medidas = new Canvas().getFontMetrics(fonte);
-        this.celulaLargura = (int) Math.round(medidas.charWidth('m') * LARGURA_EXTRA);
-        this.celulaAltura = medidas.getHeight();
+        titulo.setFont(fonte.deriveFont(Font.BOLD, 18f));
+        botaoPausa.addActionListener(e -> mostrarPausa());
+        botaoPausa.setVisible(false);
+        cabecalho.setBorder(new EmptyBorder(5, 12, 5, 8));
+        cabecalho.add(titulo, BorderLayout.CENTER);
+        JPanel espacoPausa = new JPanel(new BorderLayout());
+        espacoPausa.setOpaque(false);
+        espacoPausa.setPreferredSize(botaoPausa.getPreferredSize());
+        espacoPausa.add(botaoPausa);
+        cabecalho.add(espacoPausa, BorderLayout.EAST);
+        cabecalho.add(criarPlacar(), BorderLayout.SOUTH);
+        conteudo.add(cabecalho, BorderLayout.NORTH);
+        conteudo.add(tabuleiro, BorderLayout.CENTER);
 
-        janela.setResizable(true);
+        registrarTeclas();
+        aplicarTema();
         janela.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        janela.setContentPane(conteudo);
+        janela.setUndecorated(preferencias.telaCheia());
+        ajustarNaTela();
+        if (preferencias.telaCheia()) janela.setExtendedState(JFrame.MAXIMIZED_BOTH);
+        janela.setVisible(true);
+    }
 
-        // Campo do mapa: uma celula fixa por caracter.
-        // GridLayout 1x1 com posicionamento manual NAO serve: ele estica.
-        // Por isso o layout e nulo e cada celula recebe seu lugar no dime.
-        grade.setLayout(null);
-        grade.setBackground(Color.BLACK);
-        grade.setPreferredSize(new java.awt.Dimension(largura * celulaLargura, altura * celulaAltura));
-
-        for (int y = 0; y < altura; ++y) {
-            for (int x = 0; x < largura; ++x) {
-                CaracterDoMapa celula = new CaracterDoMapa(' ', fonte, celulaLargura, celulaAltura);
-
-                celula.setBounds(x * celulaLargura, y * celulaAltura, celulaLargura, celulaAltura);
-                grade.add(celula);
-            }
-        }
-
-        // Rodape com o placar
-        rodape.setFont(fonte);
-        rodape.setForeground(Color.WHITE);
-        rodape.setBackground(Color.BLACK);
-        rodape.setOpaque(true);
-
-        JLabel titulo = new JLabel(" ");
-        titulo.setFont(fonte);
-        titulo.setForeground(Color.WHITE);
-        titulo.setBackground(Color.BLACK);
-        titulo.setOpaque(true);
-
-        JPanel conteudo = new JPanel();
-        conteudo.setLayout(new java.awt.BorderLayout());
-        conteudo.add(titulo, java.awt.BorderLayout.NORTH);
-        // O grade fica dentro de um painel que centraliza: na tela cheia
-        // o mapa vai para o meio em vez de grudar no canto.
-        JPanel centro = new JPanel(new java.awt.GridBagLayout());
-        centro.setBackground(Color.BLACK);
-        centro.add(grade);
-        conteudo.add(centro, java.awt.BorderLayout.CENTER);
-        conteudo.add(rodape, java.awt.BorderLayout.SOUTH);
-
-        // Ativa o teclado
-        conteudo.addKeyListener(this);
-        conteudo.setFocusable(true);
-
-        // F11 alterna tela cheia; ESC sai (so fora do menu)
-        conteudo.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(
-                KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_F11, 0), "telaCheia");
-        conteudo.getActionMap().put("telaCheia", new AbstractAction() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                alternarTelaCheia();
+    void prepararPartida(Runnable avancar, Runnable reiniciar) {
+        this.reiniciar = reiniciar;
+        passos.addActionListener(e -> {
+            if (menu != Menu.JOGO) return;
+            int pulso = Aula3Application.duracaoPulsoMs();
+            long proximoPrazo = prazoDoPasso + pulso * 1_000_000L;
+            avancar.run();
+            if (menu == Menu.JOGO) {
+                long falta = proximoPrazo - System.nanoTime();
+                agendarPasso(falta > 0 ? (int) ((falta + 999_999) / 1_000_000) : pulso);
             }
         });
-
-        janela.add(conteudo);
-
-        // Janela centralizada, com limite para nao sair da tela.
-        // Se o mapa for maior que o monitor, encolhe a escala sozinho.
-        ajustarNaTela();
-        janela.setLocationRelativeTo(null);
-        janela.setVisible(true);
-
-        // O Swing as vezes entrega os componentes com tamanho zero depois do
-        // pack. Redimensionar na mao garante que o mapa nao saia achatado.
-        organizar();
-
-        // Fixa o tamanho da area do mapa (o pack as vezes entrega zero)
-        grade.setSize(largura * celulaLargura, altura * celulaAltura);
-
-        // Coloca o foco no conteudo
-        conteudo.requestFocus();
+        mostrarInicio();
     }
 
-    // FONTE PARA O MAPA.
-    // Tem que ter largura fixa PARA TODOS os simbolos usados, inclusive os
-    // de parede (─ │ ╭ ...). Muitas fontes do Windows desenham esses
-    // simbolos com o dobro da largura e o mapa sai torto: as linhas de
-    // parede ficam mais largas que as de dentro.
-    // Por isso aqui a fonte e MEDIDA, e nao apenas "escolhida por nome".
-    private static final String[] SIMBOLOS_DO_MAPA = {
-        "─", "│", "╭", "╮", "╰", "╯", "├", "┤", "┬", "┴", "┼",
-        ".", "o", "c", "x", "V", "A", "#", " ", "-", "█"
-    };
-
-    private static Font fonteDoMapa(double escala) {
-        String[] preferidas = {
-            "Consolas", "Courier New", "Lucida Console", "DejaVu Sans Mono", "Monospaced"
-        };
-
-        int tamanho = (int) Math.round(TAMANHO_BASE * escala);
-
-        for (int i = 0; i < preferidas.length; ++i) {
-            Font candidata = new Font(preferidas[i], Font.PLAIN, tamanho);
-
-            if (larguraFixa(candidata)) {
-                return candidata;
-            }
-        }
-
-        // Nenhuma serviu: volta para a fonte padrao
-        return new Font("Monospaced", Font.PLAIN, tamanho);
+    private void agendarPasso(int ms) {
+        passos.setInitialDelay(ms);
+        prazoDoPasso = System.nanoTime() + ms * 1_000_000L;
+        passos.restart();
     }
 
-    // VERIFICA SE TODOS OS SIMBOLOS TEM A MESMA LARGURA
-    private static boolean larguraFixa(Font fonte) {
-        FontMetrics medidas = new Canvas().getFontMetrics(fonte);
-        int largura = medidas.charWidth('a');
-
-        for (int i = 0; i < SIMBOLOS_DO_MAPA.length; ++i) {
-            if (medidas.charWidth(SIMBOLOS_DO_MAPA[i].charAt(0)) != largura) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    // Recebe o mapa como texto e o distribui na grade.
-    // As linhas que sobram no fim vao para o rodape.
-    // O JogoTela tambem recebe as direcoes de quem anda, para girar o sprite:
-    // os mapas vao em ordem (direcao do pacman, e depois a de cada fantasma).
-    private char direcaoPacman = 'd';
-    private char[] direcaoFantasmas = new char[0];
-
-    /** Guarda as direcoes atuais (para girar pacman e fantasmas). */
-    public void setDirecoes(char direcaoPacman, char[] direcaoFantasmas) {
-        this.direcaoPacman = direcaoPacman;
-        this.direcaoFantasmas = direcaoFantasmas;
-    }
-
-    public void renderizarTela(String mapaStr) {
+    public void renderizarTela(String mapaStr, Pacman pacman, Fantasma[] fantasmas, boolean reposicionar) {
         String[] linhas = mapaStr.split("\n");
-
-        int indice = 0;
-        int qualFantasma = 0;
-
-        for (int y = 0; y < altura; ++y) {
+        for (int y = 0; y < altura; y++) {
             String linha = y < linhas.length ? linhas[y] : "";
-
-            for (int x = 0; x < largura; ++x) {
-                char caracter = x < linha.length() ? linha.charAt(x) : ' ';
-
-                CaracterDoMapa celula = (CaracterDoMapa) grade.getComponent(indice);
-
-                // Passa a direcao junto para o sprite girar
-                if (caracter == 'c') {
-                    celula.setTexto(caracter, direcaoPacman);
-                } else if (caracter == 'v' || caracter == 'a' || caracter == 'r' || caracter == 'x') {
-                    char dir = qualFantasma < direcaoFantasmas.length
-                            ? direcaoFantasmas[qualFantasma] : ' ';
-                    qualFantasma++;
-                    celula.setTexto(caracter, dir);
-                } else {
-                    celula.setTexto(caracter);
+            for (int x = 0; x < largura; x++) {
+                char c = x < linha.length() ? linha.charAt(x) : ' ';
+                CaracterDoMapa celula = tabuleiro.celula(x, y);
+                celula.setTexto(c);
+                celula.setParede(c == '#');
+                if (c == '#') {
+                    int bordas = 0;
+                    if (livre(linhas, x, y - 1)) bordas |= 1;
+                    if (livre(linhas, x, y + 1)) bordas |= 2;
+                    if (livre(linhas, x - 1, y)) bordas |= 4;
+                    if (livre(linhas, x + 1, y)) bordas |= 8;
+                    celula.setBordas(bordas);
                 }
-                celula.setParede(caracter == PAREDE);
-
-                indice++;
             }
         }
-
-        // O rodape agora e o placar da partida, nao parte do mapa.
-        // Se o mapa trouxer linhas a mais (versoes antigas), ignora.
-        ativarFoco();
+        atualizarAtores(pacman, fantasmas, reposicionar);
     }
 
-    // ---------------------------------------------------------------
-    // MENU DE FIM DE JOGO
-    // ---------------------------------------------------------------
-
-    /**
-     * Mostra o menu de fim de jogo por cima do mapa.
-     * Enquanto ele estiver na tela, as setas nao movem o pacman.
-     */
-    public void mostrarMenu(String titulo, String pontos, String recorde) {
-        painelMenu = new JPanel();
-        painelMenu.setLayout(new BoxLayout(painelMenu, BoxLayout.Y_AXIS));
-        // Fundo preto solido: translucido nao funciona em JPanel opaco
-        // e o menu sumia no meio do mapa
-        painelMenu.setBackground(new Color(0x0B0B1A));
-        painelMenu.setOpaque(true);
-        painelMenu.setFocusable(true);
-        painelMenu.setBorder(javax.swing.BorderFactory.createLineBorder(new Color(0xFACC15), 2));
-
-        painelMenu.add(Box.createVerticalGlue());
-        painelMenu.add(linhaDoMenu(titulo, 26, true));
-        painelMenu.add(Box.createVerticalStrut(18));
-        painelMenu.add(linhaDoMenu("PONTOS   " + pontos, 18, false));
-        painelMenu.add(Box.createVerticalStrut(6));
-        painelMenu.add(linhaDoMenu("RECORDE  " + recorde, 18, false));
-        painelMenu.add(Box.createVerticalStrut(24));
-        painelMenu.add(linhaDoMenu("S  jogar de novo", 16, false));
-        painelMenu.add(Box.createVerticalStrut(6));
-        painelMenu.add(linhaDoMenu("N  sair", 16, false));
-        painelMenu.add(Box.createVerticalGlue());
-
-        // Centralizado no mapa, sem cobrir tudo: da para ver o jogo atras
-        int larg = (int) Math.round(largura * celulaLargura * 0.78);
-        int alt = (int) Math.round(altura * celulaAltura * 0.34);
-        int x = (largura * celulaLargura - larg) / 2;
-        int y = (altura * celulaAltura - alt) / 2;
-        painelMenu.setBounds(x, y, larg, alt);
-
-        painelMenu.addKeyListener(this);
-        painelMenu.setVisible(true);
-        
-        grade.add(painelMenu);
-        grade.setComponentZOrder(painelMenu, 0);
-        grade.repaint();
-        painelMenu.requestFocusInWindow();
+    void atualizarAtores(Pacman pacman, Fantasma[] fantasmas, boolean reposicionar) {
+        tabuleiro.atualizarAtores(pacman, fantasmas, Aula3Application.duracaoPulsoMs(), reposicionar);
     }
 
-    private JLabel linhaDoMenu(String texto, int tamanho, boolean destaque) {
-        JLabel linha = new JLabel(texto);
-        linha.setFont(new Font(fonte.getName(), Font.BOLD, tamanho));
-        linha.setForeground(destaque ? new Color(0xFACC15) : Color.WHITE);
-        linha.setAlignmentX(JLabel.CENTER_ALIGNMENT);
-        linha.setHorizontalAlignment(JLabel.CENTER);
-        return linha;
+    private boolean livre(String[] linhas, int x, int y) {
+        return y >= 0 && y < linhas.length && x >= 0 && x < linhas[y].length()
+                && linhas[y].charAt(x) != '#';
     }
 
-    /** Tira o menu da tela. */
-    public void esconderMenu() {
-        if (painelMenu != null) {
-            grade.remove(painelMenu);
-            painelMenu = null;
-            grade.repaint();
-            ativarFoco();
-        }
-    }
-
-    public boolean isMenuAberto() {
-        return painelMenu != null;
-    }
-
-    /** Tela de inicio: igual ao menu, mas com ENTER para comecar. */
-    public void mostrarInicio() {
-        painelMenu = new JPanel();
-        painelMenu.setLayout(new BoxLayout(painelMenu, BoxLayout.Y_AXIS));
-        painelMenu.setBackground(new Color(0x0B0B1A));
-        painelMenu.setOpaque(true);
-        painelMenu.setFocusable(true);
-        painelMenu.setBorder(javax.swing.BorderFactory.createLineBorder(new Color(0xFACC15), 2));
-
-        painelMenu.add(Box.createVerticalGlue());
-        painelMenu.add(linhaDoMenu("PACMAN", 30, true));
-        painelMenu.add(Box.createVerticalStrut(12));
-        painelMenu.add(linhaDoMenu("coma todas as bolinhas", 15, false));
-        painelMenu.add(Box.createVerticalStrut(6));
-        painelMenu.add(linhaDoMenu("cuidado com os fantasmas", 15, false));
-        painelMenu.add(Box.createVerticalStrut(24));
-        painelMenu.add(linhaDoMenu("ENTER para comecar", 17, false));
-        painelMenu.add(Box.createVerticalGlue());
-
-        int larg = (int) Math.round(largura * celulaLargura * 0.78);
-        int alt = (int) Math.round(altura * celulaAltura * 0.34);
-        int x = (largura * celulaLargura - larg) / 2;
-        int y = (altura * celulaAltura - alt) / 2;
-        painelMenu.setBounds(x, y, larg, alt);
-
-        painelMenu.addKeyListener(this);
-        painelMenu.setVisible(true);
-
-        grade.add(painelMenu);
-        grade.setComponentZOrder(painelMenu, 0);
-        grade.repaint();
-        painelMenu.requestFocusInWindow();
-    }
-
-    public boolean consumirPedidoDeComecar() {
-        boolean pedido = pediuComecar;
-        pediuComecar = false;
-        return pedido;
-    }
-
-    public boolean consumirPedidoDeJogarDeNovo() {
-        boolean pedido = pediuJogarDeNovo;
-        pediuJogarDeNovo = false;
-        return pedido;
-    }
-
-    public boolean consumirPedidoDeSair() {
-        boolean pedido = pediuSair;
-        pediuSair = false;
-        return pedido;
-    }
-
-    // Da a cada celula exatamente o tamanho de um caracter
-    private void organizar() {
-        for (int i = 0; i < grade.getComponentCount(); ++i) {
-            int x = i % largura;
-            int y = i / largura;
-
-            grade.getComponent(i).setBounds(
-                    x * celulaLargura, y * celulaAltura, celulaLargura, celulaAltura);
-        }
-    }
-
-    // Ajusta a janela ao mapa, sem sair da tela.
-    // Se o mapa esticado for maior que o monitor, a escala encolhe sozinha.
-    private void ajustarNaTela() {
-        java.awt.Dimension telaTotal = java.awt.Toolkit.getDefaultToolkit().getScreenSize();
-
-        int larguraMapa = largura * celulaLargura;
-        int alturaMapa = altura * celulaAltura + 120;
-
-        double escalaX = (double) (telaTotal.width - 80) / larguraMapa;
-        double escalaY = (double) (telaTotal.height - 120) / alturaMapa;
-
-        double encolher = Math.min(1.0, Math.min(escalaX, escalaY));
-
-        if (encolher < 1.0) {
-            janela.pack();
-            int novaLargura = (int) (janela.getWidth() * encolher);
-            int novaAltura = (int) (janela.getHeight() * encolher);
-            janela.setSize(novaLargura, novaAltura);
-        } else {
-            janela.pack();
-        }
-    }
-
-    /** Alterna entre janela e tela cheia (F11). */
-    public void alternarTelaCheia() {
-        java.awt.GraphicsDevice tela = java.awt.GraphicsEnvironment
-                .getLocalGraphicsEnvironment().getDefaultScreenDevice();
-
-        if (janela.getExtendedState() == JFrame.MAXIMIZED_BOTH) {
-            janela.dispose();
-            janela.setUndecorated(false);
-            janela.setExtendedState(JFrame.NORMAL);
-            janela.pack();
-            janela.setLocationRelativeTo(null);
-            janela.setVisible(true);
-        } else {
-            janela.dispose();
-            janela.setUndecorated(true);
-            janela.setExtendedState(JFrame.MAXIMIZED_BOTH);
-            janela.setVisible(true);
-        }
-
-        ativarFoco();
-    }
-
-    // Redesenha tudo na hora, sem esperar o Swing juntar as mudancas
-    public void atualizarAgora() {
+    private void exibir(Menu destino, JPanel itens, JButton acaoPrincipal) {
+        menu = destino;
+        passos.stop();
+        botaoPausa.setVisible(false);
+        tabuleiro.setCongelado(true);
+        JScrollPane rolagem = new JScrollPane(itens);
+        rolagem.setBorder(null);
+        rolagem.getVerticalScrollBar().setUnitIncrement(18);
+        JPanel cartao = new JPanel(new BorderLayout());
+        cartao.add(rolagem);
+        aplicarCores(cartao);
+        tabuleiro.mostrarMenu(cartao);
+        janela.getRootPane().setDefaultButton(acaoPrincipal);
         janela.validate();
-        grade.paintImmediately(0, 0, grade.getWidth(), grade.getHeight());
-        rodape.repaint();
+        acaoPrincipal.requestFocusInWindow();
     }
 
-    public void setTitulo(String texto) {
-        janela.setTitle(texto);
+    private void jogar(int atraso) {
+        menu = Menu.JOGO;
+        opcaoTelaCheia = null;
+        tabuleiro.esconderMenu();
+        tabuleiro.setCongelado(false);
+        janela.getRootPane().setDefaultButton(null);
+        botaoPausa.setVisible(true);
+        tabuleiro.setFocusable(true);
+        tabuleiro.requestFocusInWindow();
+        agendarPasso(atraso);
     }
 
-    /** Escreve o placar no rodape da janela (PONTOS/VIDAS/RESTAM). */
-    public void setPlacar(String texto) {
-        rodape.setText(texto);
+    private JPanel cartao(String texto) {
+        JPanel itens = new JPanel();
+        itens.setLayout(new BoxLayout(itens, BoxLayout.Y_AXIS));
+        itens.putClientProperty("cartao", true);
+        JLabel nome = rotulo(itens, texto, 24);
+        nome.putClientProperty("destaque", true);
+        itens.add(Box.createVerticalStrut(8));
+        return itens;
     }
 
-    public char getTecla() {
-        return tecla;
+    private JLabel rotulo(JPanel itens, String texto, int tamanho) {
+        JLabel label = new JLabel(texto);
+        label.setFont(fonte.deriveFont(tamanho >= 20 ? Font.BOLD : Font.PLAIN, (float) tamanho));
+        label.setAlignmentX(Component.LEFT_ALIGNMENT);
+        itens.add(label);
+        return label;
     }
 
-    public void limparTecla() {
+    private JButton botao(JPanel itens, String texto, Runnable acao, boolean principal) {
+        itens.add(Box.createVerticalStrut(6));
+        JButton b = new JButton(texto);
+        b.setFont(fonte.deriveFont(Font.BOLD));
+        b.setAlignmentX(Component.LEFT_ALIGNMENT);
+        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, b.getPreferredSize().height + 4));
+        b.putClientProperty("principal", principal);
+        b.addActionListener(e -> acao.run());
+        b.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "escolher");
+        b.getActionMap().put("escolher", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) { b.doClick(0); }
+        });
+        itens.add(b);
+        return b;
+    }
+
+    public void mostrarInicio() {
+        JPanel itens = cartao("Pac-Man");
+        rotulo(itens, "Complete os três labirintos.", 15);
+        rotulo(itens, "Pegue a estrela para caçar os fantasmas.", 15);
+        JButton inicio = botao(itens, "Começar", () -> jogar(Aula3Application.duracaoPulsoMs()), true);
+        botao(itens, "Configurações", () -> mostrarConfiguracoes(Menu.CONFIG_INICIO), false);
+        exibir(Menu.INICIO, itens, inicio);
+    }
+
+    private void mostrarPausa() {
+        if (menu == Menu.JOGO) {
+            restanteMs = (int) Math.max(0, (prazoDoPasso - System.nanoTime() + 999_999) / 1_000_000);
+        }
+        JPanel itens = cartao("Partida pausada");
+        JButton continuar = botao(itens, "Continuar", () -> jogar(restanteMs), true);
+        botao(itens, "Configurações", () -> mostrarConfiguracoes(Menu.CONFIG_PAUSA), false);
+        botao(itens, "Reiniciar partida", this::novaPartida, false);
+        exibir(Menu.PAUSA, itens, continuar);
+    }
+
+    private void novaPartida() {
         tecla = ' ';
+        reiniciar.run();
+        jogar(Aula3Application.duracaoPulsoMs());
     }
 
-    // PAUSA E REINICIO
-    public boolean isPausado() {
-        return pausado;
+    private void mostrarConfiguracoes(Menu destino) {
+        JPanel itens = cartao("Configurações");
+        JLabel label = rotulo(itens, "Tema de cores", 15);
+        JComboBox<Tema> cores = new JComboBox<>(Tema.values());
+        cores.setSelectedItem(tema);
+        cores.setFont(fonte);
+        cores.setAlignmentX(Component.LEFT_ALIGNMENT);
+        cores.setMaximumSize(new Dimension(Integer.MAX_VALUE, cores.getPreferredSize().height));
+        label.setLabelFor(cores);
+        itens.add(cores);
+        cores.addActionListener(e -> {
+            tema = (Tema) cores.getSelectedItem();
+            aplicarTema();
+            salvarPreferencias();
+        });
+        itens.add(Box.createVerticalStrut(7));
+        JCheckBox movimento = opcao(itens, "Movimento suave", suave);
+        movimento.addActionListener(e -> {
+            suave = movimento.isSelected();
+            tabuleiro.setSuave(suave);
+            salvarPreferencias();
+        });
+        opcaoTelaCheia = opcao(itens, "Tela cheia (F11)", janela.isUndecorated());
+        opcaoTelaCheia.addActionListener(e -> alternarTelaCheia());
+        JButton voltar = botao(itens, "Voltar", this::voltarDasConfiguracoes, false);
+        exibir(destino, itens, voltar);
+        cores.requestFocusInWindow();
     }
 
-    public boolean consumirPedidoDeReinicio() {
-        boolean pedido = pediuReinicio;
-        pediuReinicio = false;
-        return pedido;
+    private JCheckBox opcao(JPanel itens, String texto, boolean valor) {
+        JCheckBox b = new JCheckBox(texto, valor);
+        b.setFont(fonte);
+        b.setAlignmentX(Component.LEFT_ALIGNMENT);
+        itens.add(b);
+        return b;
     }
 
-    private void ativarFoco() {
-        if (!grade.isFocusOwner()) {
-            grade.getParent().requestFocusInWindow();
-        }
+    private void voltarDasConfiguracoes() {
+        opcaoTelaCheia = null;
+        if (menu == Menu.CONFIG_PAUSA) mostrarPausa();
+        else mostrarInicio();
     }
 
-   
-    public void keyPressed(KeyEvent e) {
+    public void mostrarMenu(String texto, String pontos, String recorde) {
+        JPanel itens = cartao(texto);
+        rotulo(itens, "Pontos    " + pontos, 16);
+        rotulo(itens, "Recorde   " + recorde, 16);
+        JButton novo = botao(itens, "Jogar de novo  [S]", this::novaPartida, true);
+        botao(itens, "Sair  [N]", this::sair, false);
+        exibir(Menu.FIM, itens, novo);
+    }
 
-        // Menu (inicio ou fim de jogo) aberto: so as teclas dele valem
-        if (painelMenu != null) {
-            if (e.getKeyCode() == KeyEvent.VK_ENTER) {
-                pediuComecar = true;
-                pediuJogarDeNovo = true;
-            } else if (e.getKeyCode() == KeyEvent.VK_S) {
-                pediuJogarDeNovo = true;
-            } else if (e.getKeyCode() == KeyEvent.VK_N
-                    || e.getKeyCode() == KeyEvent.VK_ESCAPE) {
-                pediuSair = true;
+    private void aplicarTema() {
+        tabuleiro.setTema(tema);
+        cabecalho.setBackground(tema.painel);
+        titulo.setForeground(tema.destaque);
+        pontos.setForeground(tema.destaque);
+        estado.setForeground(tema.destaque);
+        aplicarCores(botaoPausa);
+        for (Component c : tabuleiro.getComponentsInLayer(JLayeredPane.PALETTE_LAYER)) aplicarCores(c);
+    }
+
+    private void aplicarCores(Component c) {
+        if (c instanceof JPanel p) {
+            p.setBackground(tema.painel);
+            if (Boolean.TRUE.equals(p.getClientProperty("cartao"))) {
+                p.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(3, 0, 0, 0, tema.destaque),
+                        new EmptyBorder(14, 20, 14, 20)));
             }
+        } else if (c instanceof JLabel l) {
+            l.setForeground(Boolean.TRUE.equals(l.getClientProperty("destaque")) ? tema.destaque : Color.WHITE);
+        } else if (c instanceof AbstractButton b) {
+            boolean principal = Boolean.TRUE.equals(b.getClientProperty("principal"));
+            b.setBackground(principal ? tema.destaque : tema.painel);
+            b.setForeground(principal ? tema.fundo : Color.WHITE);
+            return;
+        } else if (c instanceof JComboBox<?>) {
+            c.setForeground(Color.WHITE);
+            c.setBackground(tema.painel);
             return;
         }
-
-        // PAUSA E REINICIO
-        if (e.getKeyCode() == KeyEvent.VK_P) {
-            pausado = !pausado;
-            return;
-        }
-
-        if (e.getKeyCode() == KeyEvent.VK_R) {
-            pediuReinicio = true;
-            return;
-        }
-
-        // F11 tambem funciona durante o jogo (o atalho do painel so vale
-        // quando o foco esta no conteudo)
-        if (e.getKeyCode() == KeyEvent.VK_F11) {
-            alternarTelaCheia();
-            return;
-        }
-
-        // Velocidade do jogo: + acelera, - desacelera
-        if (e.getKeyCode() == KeyEvent.VK_PLUS || e.getKeyCode() == KeyEvent.VK_EQUALS
-                || e.getKeyCode() == KeyEvent.VK_ADD) {
-            Aula3Application.acelerarJogo();
-            return;
-        }
-
-        if (e.getKeyCode() == KeyEvent.VK_MINUS || e.getKeyCode() == KeyEvent.VK_SUBTRACT) {
-            Aula3Application.desacelerarJogo();
-            return;
-        }
-
-        if (e.getKeyCode() == KeyEvent.VK_UP ||
-            e.getKeyCode() == KeyEvent.VK_W) {
-
-            tecla = 'w';
-        }
-
-        if (e.getKeyCode() == KeyEvent.VK_DOWN ||
-            e.getKeyCode() == KeyEvent.VK_S) {
-
-            tecla = 's';
-        }
-
-        if (e.getKeyCode() == KeyEvent.VK_LEFT ||
-            e.getKeyCode() == KeyEvent.VK_A) {
-
-            tecla = 'a';
-        }
-
-        if (e.getKeyCode() == KeyEvent.VK_RIGHT ||
-            e.getKeyCode() == KeyEvent.VK_D) {
-
-            tecla = 'd';
-        }
+        if (c instanceof Container p) for (Component filho : p.getComponents()) aplicarCores(filho);
     }
 
-    
-    public void keyTyped(KeyEvent e) {
+    private void registrarTeclas() {
+        atalho("F11", this::alternarTelaCheia);
+        atalho("released P", () -> {
+            if (menu == Menu.PAUSA) jogar(restanteMs);
+            else if (menu == Menu.JOGO) mostrarPausa();
+        });
+        atalho("released ESCAPE", () -> {
+            switch (menu) {
+                case JOGO -> mostrarPausa();
+                case PAUSA -> jogar(restanteMs);
+                case CONFIG_INICIO, CONFIG_PAUSA -> voltarDasConfiguracoes();
+                case FIM -> sair();
+                default -> { }
+            }
+        });
+        atalho("R", () -> { if (menu == Menu.JOGO) novaPartida(); });
+        atalho("N", () -> { if (menu == Menu.FIM) sair(); });
+        atalho("S", () -> {
+            if (menu == Menu.FIM) novaPartida();
+            else if (menu == Menu.JOGO) tecla = 's';
+        });
+        movimento('w', "UP", "W");
+        movimento('d', "RIGHT", "D");
+        movimento('s', "DOWN");
+        movimento('a', "LEFT", "A");
+        for (String t : new String[]{"PLUS", "EQUALS", "shift EQUALS", "ADD"})
+            atalho(t, () -> { if (menu == Menu.JOGO) Aula3Application.acelerarJogo(); });
+        for (String t : new String[]{"MINUS", "SUBTRACT"})
+            atalho(t, () -> { if (menu == Menu.JOGO) Aula3Application.desacelerarJogo(); });
     }
 
-    
-    public void keyReleased(KeyEvent e) {
+    private void movimento(char direcao, String... teclas) {
+        for (String t : teclas) atalho(t, () -> { if (menu == Menu.JOGO) tecla = direcao; });
+    }
+
+    private void atalho(String nome, Runnable acao) {
+        conteudo.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(nome), nome);
+        conteudo.getActionMap().put(nome, new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) { acao.run(); }
+        });
+    }
+
+    private void sair() {
+        janela.dispatchEvent(new WindowEvent(janela, WindowEvent.WINDOW_CLOSING));
+    }
+
+    private void ajustarNaTela() {
+        janela.pack();
+        GraphicsConfiguration monitor = janela.getGraphicsConfiguration();
+        Rectangle area = monitor.getBounds();
+        Insets margem = Toolkit.getDefaultToolkit().getScreenInsets(monitor);
+        int larguraUtil = area.width - margem.left - margem.right;
+        int alturaUtil = area.height - margem.top - margem.bottom;
+        int w = Math.min(janela.getWidth(), larguraUtil), h = Math.min(janela.getHeight(), alturaUtil);
+        janela.setBounds(area.x + margem.left + (larguraUtil - w) / 2,
+                         area.y + margem.top + (alturaUtil - h) / 2, w, h);
+    }
+
+    public void alternarTelaCheia() {
+        boolean cheia = !janela.isUndecorated();
+        Component foco = janela.getFocusOwner();
+        janela.dispose();
+        janela.setUndecorated(cheia);
+        janela.setExtendedState(cheia ? JFrame.MAXIMIZED_BOTH : JFrame.NORMAL);
+        if (!cheia) ajustarNaTela();
+        janela.setVisible(true);
+        if (opcaoTelaCheia != null) opcaoTelaCheia.setSelected(cheia);
+        if (foco != null) foco.requestFocusInWindow();
+        salvarPreferencias();
+    }
+
+    private void salvarPreferencias() {
+        new PreferenciasVisuais(tema, suave, janela.isUndecorated()).salvar(arquivoPreferencias);
+    }
+
+    public void setTitulo(String texto) { janela.setTitle(texto); }
+    private JComponent criarPlacar() {
+        JPanel valores = new JPanel(new GridLayout(1, 4));
+        valores.setOpaque(false);
+        valores.add(indicador(new JLabel("Pontos"), pontos));
+        valores.add(indicador(new JLabel("Vidas"), vidas));
+        valores.add(indicador(new JLabel("Pastilhas"), pastilhas));
+        valores.add(indicador(rotuloEstado, estado));
+        int h = valores.getPreferredSize().height;
+        valores.setPreferredSize(new Dimension(480, h));
+        valores.setMaximumSize(new Dimension(480, h));
+        valores.setMinimumSize(new Dimension(0, h));
+        Box faixa = Box.createHorizontalBox();
+        faixa.setBorder(new EmptyBorder(2, 0, 2, 0));
+        faixa.add(Box.createHorizontalGlue());
+        faixa.add(valores);
+        faixa.add(Box.createHorizontalGlue());
+        return faixa;
+    }
+
+    private JPanel indicador(JLabel nome, JLabel valor) {
+        JPanel campo = new JPanel(new BorderLayout());
+        campo.setOpaque(false);
+        nome.setFont(fonte.deriveFont(Font.BOLD, 13f));
+        nome.setForeground(new Color(0xD4DCE7));
+        nome.setHorizontalAlignment(SwingConstants.CENTER);
+        valor.setFont(fonte.deriveFont(Font.BOLD, 21f));
+        valor.setText("—");
+        valor.setForeground(Color.WHITE);
+        valor.setHorizontalAlignment(SwingConstants.CENTER);
+        nome.setLabelFor(valor);
+        campo.add(nome, BorderLayout.NORTH);
+        campo.add(valor, BorderLayout.CENTER);
+        return campo;
+    }
+
+    void setPlacar(int total, int vidasRestantes, int comidasRestantes, int poder, boolean perdeuVida) {
+        pontos.setText(String.valueOf(total));
+        vidas.setText(String.valueOf(vidasRestantes));
+        pastilhas.setText(String.valueOf(comidasRestantes));
+        rotuloEstado.setText(perdeuVida ? "Colisão" : "Poder");
+        int segundos = (poder * Aula3Application.duracaoPulsoMs() * PassoNaGrade.PULSOS_PACMAN + 999) / 1000;
+        estado.setText(perdeuVida ? "−1 vida" : poder > 0 ? segundos + " s" : "—");
+    }
+    public void setFase(int fase, int total, String nome) {
+        titulo.setText("Fase " + fase + "/" + total + "  ·  " + nome);
+    }
+
+    char consumirDirecao() {
+        char direcao = tecla;
+        tecla = ' ';
+        return direcao;
     }
 }

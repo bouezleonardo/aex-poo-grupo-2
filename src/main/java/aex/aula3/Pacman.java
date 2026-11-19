@@ -5,6 +5,7 @@ package aex.aula3;
  * @author leobo
  */
 public class Pacman {
+    final PassoNaGrade passo = new PassoNaGrade();
     // LOCALIZACAO NA TELA:
     private int x = 0; // HORIZONTAL DO PACMAN
     private int y = 0; // ALTURA DO PACMAN
@@ -32,6 +33,7 @@ public class Pacman {
     // COLOCA O PACMAN DIRETO NA POSICAO PEDIDA
     // (usado para atravessar o tunel de um lado para o outro)
     public void setPosicao(int x, int y) {
+        passo.concluir();
         this.x = x;
         this.y = y;
     }

@@ -4,6 +4,8 @@
  */
 package aex.aula3;
 
+import java.awt.Point;
+
 /**
  *
  * @author leobo
@@ -29,9 +31,6 @@ public class FantasmaVermelho extends Fantasma {
     // logo depois de contornar.
     private char bloqueada = ' ';
 
-    // Celulas seguidas sem conseguir andar
-    private int travado = 0;
-
     // Passos restantes de contorno (0 = esta perseguindo normalmente)
     private int contornando = 0;
 
@@ -46,6 +45,14 @@ public class FantasmaVermelho extends Fantasma {
     public FantasmaVermelho(int x, int y) {
         super(x, y, 'v');
         this.visitas = new int[1][1];
+    }
+
+    @Override
+    public void voltarAoInicio() {
+        super.voltarAoInicio();
+        direcao = ' ';
+        bloqueada = ' ';
+        contornando = 0;
     }
 
     @Override
@@ -73,15 +80,7 @@ public class FantasmaVermelho extends Fantasma {
             return;
         }
 
-        // 3. Nao conseguiu andar: esta preso. Espera um passo para nao
-        //    gastar a chance de contornar no mesmo lugar.
-        travado++;
-
-        if (travado < 2) {
-            return;
-        }
-
-        // Zera a memoria e comeca a contornar
+        // Ao encontrar uma parede, escolhe o contorno já neste passo.
         limparVisitas(mapa);
         contornar(mapa);
         contornando = PASSOS_CONTORNANDO;
@@ -92,13 +91,14 @@ public class FantasmaVermelho extends Fantasma {
         // Horizontal
         if (x != pacmanX) {
             char lado = x < pacmanX ? 'd' : 'a';
-            int novoX = x + deltaX(lado);
+            if (pacmanY == y && Labirinto.temTunel(mapa[y]) && Math.abs(x - pacmanX) > mapa[y].length / 2) {
+                lado = oposta(lado);
+            }
+            Point destino = Labirinto.destino(mapa, x, y, lado);
 
-            if (lado != bloqueada && podeAndar(mapa, novoX, y)) {
+            if (lado != bloqueada && destino != null) {
                 direcao = lado;
-                ultimaDirecao = lado;
-                x = novoX;
-                travado = 0;
+                moverPara(destino, lado);
                 bloqueada = ' ';
                 return true;
             }
@@ -107,13 +107,11 @@ public class FantasmaVermelho extends Fantasma {
         // Vertical
         if (y != pacmanY) {
             char lado = y < pacmanY ? 's' : 'w';
-            int novoY = y + deltaY(lado);
+            Point destino = Labirinto.destino(mapa, x, y, lado);
 
-            if (lado != bloqueada && podeAndar(mapa, x, novoY)) {
+            if (lado != bloqueada && destino != null) {
                 direcao = lado;
-                ultimaDirecao = lado;
-                y = novoY;
-                travado = 0;
+                moverPara(destino, lado);
                 bloqueada = ' ';
                 return true;
             }
@@ -138,14 +136,12 @@ public class FantasmaVermelho extends Fantasma {
                 continue;
             }
 
-            int nx = x + deltaX(opcao);
-            int ny = y + deltaY(opcao);
-
-            if (!podeAndar(mapa, nx, ny)) {
+            Point destino = Labirinto.destino(mapa, x, y, opcao);
+            if (destino == null) {
                 continue;
             }
 
-            int vistas = visitas[ny][nx];
+            int vistas = visitas[destino.y][destino.x];
 
             if (vistas < menosVisitas) {
                 menosVisitas = vistas;
@@ -156,7 +152,7 @@ public class FantasmaVermelho extends Fantasma {
         // So sobrou a direcao de volta: aceita ela
         if (melhor == ' ') {
             for (int i = 0; i < opcoes.length; ++i) {
-                if (podeAndar(mapa, x + deltaX(opcoes[i]), y + deltaY(opcoes[i]))) {
+                if (Labirinto.destino(mapa, x, y, opcoes[i]) != null) {
                     melhor = opcoes[i];
                     break;
                 }
@@ -168,11 +164,8 @@ public class FantasmaVermelho extends Fantasma {
             return false;
         }
 
-        x += deltaX(melhor);
-        y += deltaY(melhor);
+        moverPara(Labirinto.destino(mapa, x, y, melhor), melhor);
         direcao = melhor;
-        ultimaDirecao = melhor;
-        travado = 0;
         bloqueada = ' ';
 
         // Registra a passagem, para nao repetir o caminho
@@ -193,35 +186,6 @@ public class FantasmaVermelho extends Fantasma {
         bloqueada = ' ';
     }
 
-    // Anda na direcao que deixa ele mais longe do pacman (quando assustado)
-    private void fugir(char[][] mapa, int pacmanX, int pacmanY) {
-        char[] opcoes = {'w', 's', 'a', 'd'};
-
-        char melhor = ' ';
-        int melhorDistancia = -1;
-
-        for (int i = 0; i < opcoes.length; ++i) {
-            int nx = x + deltaX(opcoes[i]);
-            int ny = y + deltaY(opcoes[i]);
-
-            if (!podeAndar(mapa, nx, ny)) {
-                continue;
-            }
-
-            int distancia = Math.abs(nx - pacmanX) + Math.abs(ny - pacmanY);
-
-            if (distancia > melhorDistancia) {
-                melhorDistancia = distancia;
-                melhor = opcoes[i];
-            }
-        }
-
-        x += deltaX(melhor);
-        y += deltaY(melhor);
-        direcao = melhor;
-        ultimaDirecao = melhor;
-    }
-
     private static char oposta(char d) {
         if (d == 'd') {
             return 'a';
@@ -235,23 +199,4 @@ public class FantasmaVermelho extends Fantasma {
         return 's';
     }
 
-    private static int deltaX(char direcao) {
-        if (direcao == 'a') {
-            return -1;
-        }
-        if (direcao == 'd') {
-            return 1;
-        }
-        return 0;
-    }
-
-    private static int deltaY(char direcao) {
-        if (direcao == 'w') {
-            return -1;
-        }
-        if (direcao == 's') {
-            return 1;
-        }
-        return 0;
-    }
 }

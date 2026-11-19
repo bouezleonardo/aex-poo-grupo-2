@@ -1,5 +1,7 @@
 package aex.aula3;
 
+import java.awt.EventQueue;
+import java.awt.Point;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
@@ -12,9 +14,6 @@ public class Aula3Application {
         static int altura = 26;
         static int largura = 28;
         
-        // Quantidade de fantasmas
-        static int qnt_fantasmas = 3;
-        
         static char[][] mapa = new char[altura][largura];
         
         // Pastilhas que JA foram comidas. Sem isso, o mapa era recriado a
@@ -24,7 +23,7 @@ public class Aula3Application {
         static boolean[][] comido = new boolean[altura][largura];
              
         // Tela do jogo
-        static JogoTela tela = new JogoTela(altura, largura);
+        static JogoTela tela;
         
         // Posicao de spawn do pacomano
         static final int pacmanSpawnX = 13;
@@ -37,6 +36,17 @@ public class Aula3Application {
         static final int vermelhoSpawnY = 9;
         static final int rosaSpawnX = 11;
         static final int rosaSpawnY = 12;
+        static final int laranjaSpawnX = 16;
+        static final int laranjaSpawnY = 12;
+
+        static Fantasma[] criarFantasmas() {
+            return new Fantasma[] {
+                new FantasmaAzul(azulSpawnX, azulSpawnY),
+                new FantasmaVermelho(vermelhoSpawnX, vermelhoSpawnY),
+                new FantasmaRosa(rosaSpawnX, rosaSpawnY),
+                new FantasmaLaranja(laranjaSpawnX, laranjaSpawnY)
+            };
+        }
         
         // Pontuação
         static int pontos = 0;
@@ -50,10 +60,9 @@ public class Aula3Application {
         
         // Quantos passos os fantasmas continuam assustados
         static int passosAssustados = 0;
-        static final int PASSOS_ASSUSTADO = 20;
+        static final int PASSOS_ASSUSTADO = 36;
         
-        // PISCA-PISCA da pastilha especial: troca a cada quadro.
-        // Metade do tempo ela some, metade aparece.
+        // A textura do poder alterna de tamanho a cada tres quadros.
         static int quadroAtual = 0;
         static boolean piscarEspecial(){
             return (quadroAtual / 3) % 2 == 0;
@@ -80,14 +89,12 @@ public class Aula3Application {
             }
         }
         
-        // DIFICULDADE PROGRESSIVA
-        // Os fantasmas andam 1 vez a cada N quadros. Comer pastilhas deixa
-        // eles mais rapidos: comecam devagar e aceleram ate andar a cada quadro.
-        // Contar para tras comeca em 2 (lento) e vai ate 1 (rapido).
-        static int contadorDeVelocidade = 0;
-        static int quadrosPorMovimento = 2;
-        static final int PASTILHAS_PARA_ACELERAR = 60;
-        
+        static int pulsoDoPasso;
+
+        static int duracaoPulsoMs() {
+            return Math.round((float) esperaEntreQuadros / PassoNaGrade.PULSOS_PACMAN);
+        }
+
         // O que cada coisa significa no mapa
         static final char PAREDE = '#';
         static final char PASTILHA = '.';
@@ -120,34 +127,12 @@ public class Aula3Application {
         static final char T_CIMA = '┴';
         
         
-        static final char[][] mapaPadrao = { // Qui coisa mais linda de mapa
-                "############################".toCharArray(),
-                "#............##............#".toCharArray(),
-                "#.####.#####.##.#####.####.#".toCharArray(),
-                "#o####.#####.##.#####.####o#".toCharArray(),
-                "#..........................#".toCharArray(),
-                "#.####.##.########.##.####.#".toCharArray(),
-                "#......##....##....##......#".toCharArray(),
-                "######.##### ## #####.######".toCharArray(),
-                "#### #.##### ## #####.# ####".toCharArray(),
-                "#### #.##          ##.# ####".toCharArray(),
-                "#### #.## ###--### ##.# ####".toCharArray(),
-                "######.## #      # ##.######".toCharArray(),
-                "....      #      #      ....".toCharArray(),
-                "######.## #      # ##.######".toCharArray(),
-                "#### #.## ######## ##.# ####".toCharArray(),
-                "#### #.##          ##.# ####".toCharArray(),
-                "#### #.## ######## ##.# ####".toCharArray(),
-                "######.## ######## ##.######".toCharArray(),
-                "#............##............#".toCharArray(),
-                "#.####.#####.##.#####.####.#".toCharArray(),
-                "#o..##................##..o#".toCharArray(),
-                "###.##.##.########.##.##.###".toCharArray(),
-                "#......##....##....##......#".toCharArray(),
-                "#.##########.##.##########.#".toCharArray(),
-                "#..........................#".toCharArray(),
-                "############################".toCharArray()
-            };
+        static final Fase[] FASES = Fase.values();
+        static int indiceFase = 0;
+
+        static char[][] mapaDaFase() {
+            return FASES[indiceFase].mapa;
+        }
         
         // LIMPA O MAPA DO QUADRO
         // Recomeca a partir do desenho original e apaga de novo o que já foi comido
@@ -157,7 +142,7 @@ public class Aula3Application {
                     if (comido[y][x]) {
                         mapa[y][x] = ' ';
                     } else {
-                        mapa[y][x] = mapaPadrao[y][x];
+                        mapa[y][x] = mapaDaFase()[y][x];
                     }
                 }
             }
@@ -170,7 +155,7 @@ public class Aula3Application {
             for(int y = 0;y < altura;++y){
                 for(int x = 0;x < largura;++x){
                     comido[y][x] = false;
-                    mapa[y][x] = mapaPadrao[y][x];
+                    mapa[y][x] = mapaDaFase()[y][x];
                     
                     if (mapa[y][x] == PASTILHA || mapa[y][x] == PASTILHA_ESPECIAL) {
                         pastilhas++;
@@ -231,109 +216,42 @@ public class Aula3Application {
             return VERTICAL;
         }
         
-        // Direcao atual do pacman e dos fantasmas (para girar os sprites).
-        // Atualizada em todo quadro: moverPacman guarda a do pacman,
-        // e o laco dos fantasmas guarda a de cada um.
-        static char direcaoPacmanAtual = 'd';
-        static char[] direcaoFantasmasAtual = new char[3];
-
         // RENDERIZA O CENARIO
-        static void renderizarCenario(){
-            // Texto do mapa
-            String mapaStr = new String();
-            
-            // Gerar o texto do mapa para printar
-            // na janela
+        static void renderizarCenario(Pacman pacman, Fantasma[] fantasmas){
+            StringBuilder mapaStr = new StringBuilder();
             for(int y = 0;y < altura;++y){
                 for(int x = 0;x < largura;++x){
-                    if (mapa[y][x] == PAREDE) {
-                        mapaStr += desenhoDaParede(x, y);
-                    } else if (mapa[y][x] == PASTILHA) {
-                        // Manda o '.' original: quem desenha a bolinha
-                        // e o CaracterDoMapa (pintarPastilha). Se mandar
-                        // outro simbolo aqui, ele cai no desenho de texto.
-                        mapaStr += PASTILHA;
-                    } else if (mapa[y][x] == PASTILHA_ESPECIAL) {
-                        mapaStr += PASTILHA_ESPECIAL;
-                    } else {
-                        mapaStr += mapa[y][x];
+                    char simbolo = mapa[y][x];
+                    if (simbolo == PAREDE) {
+                        simbolo = desenhoDaParede(x, y);
+                    } else if (simbolo == PASTILHA_ESPECIAL && piscarEspecial()) {
+                        simbolo = 'O'; // Segundo quadro da textura do poder.
                     }
+                    mapaStr.append(simbolo);
                 }
-                mapaStr += "\n";
+                mapaStr.append('\n');
             }
             
-            // Printa o mapa na tela (so o mapa: o placar vai no rodape)
-            // Direcoes antes do desenho: pacman e cada fantasma, na mesma
-            // ordem em que aparecem no vetor (para o sprite girar certo)
-            char[] direcaoFantasmas = new char[qnt_fantasmas];
-            for (int i = 0; i < qnt_fantasmas && i < direcaoFantasmasAtual.length; ++i) {
-                direcaoFantasmas[i] = direcaoFantasmasAtual[i];
-            }
-            for (int i = 0; i < qnt_fantasmas; ++i) {
-                if (direcaoFantasmas[i] == 0) {
-                    direcaoFantasmas[i] = ' ';
-                }
-            }
-            tela.setDirecoes(direcaoPacmanAtual, direcaoFantasmas);
-            tela.renderizarTela(mapaStr);
+            tela.renderizarTela(mapaStr.toString(), pacman, fantasmas, reposicionarNoDesenho);
+            reposicionarNoDesenho = false;
             
-            // Placar: rodape da janela + titulo
-            String placar = "PONTOS " + pontos + "    VIDAS " + vidas + "    RESTAM " + pastilhas;
-            
-            if (passosDeEspera > 0) {
-                placar += "    Um fantasma te pegou!";
-            } else if (passosAssustados > 0) {
-                placar += "    Pode comer! (" + passosAssustados + ")";
-            } else if (tela.isPausado()) {
-                placar += "    PAUSADO";
-            }
-            
-            tela.setPlacar(placar);
+            tela.setFase(indiceFase + 1, FASES.length, FASES[indiceFase].nome);
+            tela.setPlacar(pontos, vidas, pastilhas, passosAssustados, passosDeEspera > 0);
             tela.setTitulo("Pacman - " + pontos + " pontos   recorde " + recorde);
         }
-        
-        // VERIFICA SE O PACMAN PODE ANDAR NA CELULA
-        // (dentro do mapa e sem parede)
-        static boolean pacmanPodeAndar(int x, int y){
-            if (y < 0 || y >= altura) {
-                return false;
-            }
-            if (x < 0 || x >= largura) {
-                return false;
-            }
-            return mapaPadrao[y][x] != PAREDE;
-        }
-        
-        // LINHA DO TUNEL: a unica linha que sai do mapa (lado esquerdo e direito).
-        // Ela e descoberta sozinha a partir do desenho: e a linha que tem
-        // pastilha a esquerda da coluna 0 (fora dela, nao teria como atravessar).
-        static final int LINHA_DO_TUNEL = 12;
         
         // MOVE O PACMAN, ANDANDO SOZINHO NA DIRECAO ATUAL
         // No tunel, entrar por um lado sai pelo outro.
         static void moverPacman(Pacman pacman){
-            char direcao = pacman.getDirecao();
-            
-            if (direcao == 'w' && pacmanPodeAndar(pacman.getX(), pacman.getY() - 1)) {
-                pacman.andarCima();
-            } else if (direcao == 's' && pacmanPodeAndar(pacman.getX(), pacman.getY() + 1)) {
-                pacman.andarBaixo();
-            } else if (direcao == 'a') {
-                if (pacman.getY() == LINHA_DO_TUNEL && pacman.getX() == 0) {
-                    pacman.setPosicao(largura - 1, LINHA_DO_TUNEL);
-                } else if (pacmanPodeAndar(pacman.getX() - 1, pacman.getY())) {
-                    pacman.andarEsquerda();
-                }
-            } else if (direcao == 'd') {
-                if (pacman.getY() == LINHA_DO_TUNEL && pacman.getX() == largura - 1) {
-                    pacman.setPosicao(0, LINHA_DO_TUNEL);
-                } else if (pacmanPodeAndar(pacman.getX() + 1, pacman.getY())) {
-                    pacman.andarDireita();
-                }
+            Point destino = Labirinto.destino(mapaDaFase(), pacman.getX(), pacman.getY(), pacman.getDirecao());
+            if (destino != null) {
+                int x = pacman.getX(), y = pacman.getY();
+                pacman.setPosicao(destino.x, destino.y);
+                pacman.passo.iniciar(x, y, destino.x, destino.y, largura);
             }
         }
         
-        static void comerPastilha(Pacman pacman){
+        static void comerPastilha(Pacman pacman, Fantasma[] fantasmas){
             int x = pacman.getX();
             int y = pacman.getY();
             
@@ -350,64 +268,48 @@ public class Aula3Application {
                 
                 // Pastilha grande assusta os fantasmas
                 passosAssustados = PASSOS_ASSUSTADO;
+                for (Fantasma fantasma : fantasmas) fantasma.assustar();
             }
         }
         
-        // VERIFICA SE ALGUM FANTASMA ALCANCOU O PACMAN
-        static int fantasmaNaCelula(Pacman pacman, Fantasma[] fantasmas){
-            for(int i = 0;i < qnt_fantasmas;++i){
-                if (fantasmas[i].getX() == pacman.getX() &&
-                    fantasmas[i].getY() == pacman.getY()) {
-                    return i;
+        // A colisão usa as posições dentro do corredor, inclusive nas extremidades do túnel.
+        static Fantasma moverFantasmas(Pacman pacman, Fantasma[] fantasmas) {
+            double px = pacman.passo.x(pacman.getX()), py = pacman.passo.y(pacman.getY());
+            Fantasma contato = null;
+            for (Fantasma fantasma : fantasmas) {
+                if (fantasma.foiComido()) continue;
+                fantasma.avancarNoCorredor(mapaDaFase(), pacman);
+                double dx = Math.abs(fantasma.passo.x(fantasma.getX()) - px);
+                dx = Math.min(dx, Math.abs(largura - dx));
+                double dy = fantasma.passo.y(fantasma.getY()) - py;
+                if (dx * dx + dy * dy <= 0.55 * 0.55) {
+                    if (fantasma.isAssustado()) {
+                        pontos += 200;
+                        fantasma.serComido();
+                    } else {
+                        contato = fantasma;
+                    }
                 }
             }
-            return -1;
+            return contato;
         }
-        
-        // ACELERA OS FANTASMAS A CADA PASTILHAS_PARA_ACELERAR COMIDAS
-        static void acelerarSePreciso(){
-            int comidas = 224 - pastilhas;
-            int nivel = comidas / PASTILHAS_PARA_ACELERAR;
-            
-            if (nivel >= 2) {
-                 quadrosPorMovimento = 1;
-             } else if (nivel >= 1) {
-                 quadrosPorMovimento = 1;
-             } else {
-                 quadrosPorMovimento = 2;
-            }
-        }
-        
-        // TUNEL: sair por uma ponta volta pela outra
-        static void atravessarTunel(Fantasma fantasma){
-            if (fantasma.getY() != LINHA_DO_TUNEL) {
-                return;
-            }
-            
-            if (fantasma.getX() == 0) {
-                fantasma.posicionar(largura - 1, LINHA_DO_TUNEL);
-            } else if (fantasma.getX() == largura - 1) {
-                fantasma.posicionar(0, LINHA_DO_TUNEL);
+
+        static void atualizarPoder(Fantasma[] fantasmas) {
+            if (passosAssustados > 0 && --passosAssustados == 0) {
+                for (Fantasma fantasma : fantasmas) fantasma.pararDeAssustar();
             }
         }
         
         // RECOLOCA PACMAN E FANTASMAS NAS POSICOES INICIAIS
+        static boolean reposicionarNoDesenho;
+
         static void reiniciarPosicoes(Pacman pacman, Fantasma[] fantasmas){
-            posicionar(pacman, pacmanSpawnX, pacmanSpawnY);
+            pulsoDoPasso = 0;
+            reposicionarNoDesenho = true;
+            pacman.setPosicao(pacmanSpawnX, pacmanSpawnY);
             pacman.setDirecao('a');
             
-            fantasmas[0].posicionar(azulSpawnX, azulSpawnY);
-            fantasmas[1].posicionar(vermelhoSpawnX, vermelhoSpawnY);
-            fantasmas[2].posicionar(rosaSpawnX, rosaSpawnY);
-        }
-        
-        // COMO PACMAN NAO TEM UM "SET POSICAO",
-        // ANDA-SE COM PASSOS ATE CHEGAR ONDE SE QUER
-        static void posicionar(Pacman pacman, int x, int y) {
-            while (pacman.getX() < x) pacman.andarDireita();
-            while (pacman.getX() > x) pacman.andarEsquerda();
-            while (pacman.getY() < y) pacman.andarBaixo();
-            while (pacman.getY() > y) pacman.andarCima();
+            for (Fantasma fantasma : fantasmas) fantasma.voltarAoInicio();
         }
         
         // RECOMEÇA A PARTIDA DO ZERO
@@ -418,261 +320,92 @@ public class Aula3Application {
             
             vidas = 3;
             pontos = 0;
+            indiceFase = 0;
+            iniciarFase(pacman, fantasmas);
+        }
+
+        static boolean avancarFase(Pacman pacman, Fantasma[] fantasmas) {
+            if (pastilhas != 0 || indiceFase + 1 >= FASES.length) return false;
+            indiceFase++;
+            iniciarFase(pacman, fantasmas);
+            return true;
+        }
+
+        static void iniciarFase(Pacman pacman, Fantasma[] fantasmas) {
             passosAssustados = 0;
             passosDeEspera = 0;
-             contadorDeVelocidade = 0;
-             quadrosPorMovimento = 2;
             
-            for(int i = 0;i < qnt_fantasmas;++i){
-                fantasmas[i].pararDeAssustar();
-            }
+            for (Fantasma fantasma : fantasmas) fantasma.pararDeAssustar();
             
             restaurarCenario();
             reiniciarPosicoes(pacman, fantasmas);
-            comerPastilha(pacman);
+            comerPastilha(pacman, fantasmas);
         }
            
-        // TELA DE FIM DE JOGO, NA PROPRIA JANELA
-        // Desenha o mapa de fundo e o menu por cima, e espera S ou N.
-        static void fimDeJogo(Pacman pacman, Fantasma[] fantasmas){
-            if (pontos > recorde) {
-                recorde = pontos;
-            }
-            
-            menuFinal("FIM DE JOGO", pacman, fantasmas);
+        private static void encerrarPartida(String mensagem, Pacman pacman, Fantasma[] fantasmas) {
+            recorde = Math.max(recorde, pontos);
+            reposicionarNoDesenho = true;
+            renderizarCenario(pacman, fantasmas);
+            tela.mostrarMenu(mensagem, String.valueOf(pontos), String.valueOf(recorde));
         }
-        
-        // TELA DE VITORIA, NA PROPRIA JANELA
-        static void vitoria(Pacman pacman, Fantasma[] fantasmas){
-            if (pontos > recorde) {
-                recorde = pontos;
-            }
-            
-            menuFinal("VOCE VENCEU!", pacman, fantasmas);
-        }
-        
-        // TELA DE INICIO: mostra o mapa atras e espera o ENTER.
-        // Igual ao menu de fim de jogo, mas com as regras do comeco.
-        static void telaDeInicio(){
-            limparCenario();
-            
-            // Ultimo quadro ja pronto para o jogo comecar
-            mapa[pacmanSpawnY][pacmanSpawnX] = 'c';
-            mapa[azulSpawnY][azulSpawnX] = 'a';
-            mapa[vermelhoSpawnY][vermelhoSpawnX] = 'v';
-            mapa[rosaSpawnY][rosaSpawnX] = 'r';
-            
-            renderizarCenario();
-            
-            tela.mostrarInicio();
-            
-            while (true) {
-                if (tela.consumirPedidoDeComecar()) {
-                    tela.esconderMenu();
-                    return;
-                }
-                
-                try {
-                    Thread.sleep(50);
-                } catch (InterruptedException ex) {
-                    System.err.println("[inicio]: " + ex);
-                }
-            }
-        }
-        
-        // MOSTRA O MENU E ESPERA A ESCOLHA DO JOGADOR
-        static void menuFinal(String titulo, Pacman pacman, Fantasma[] fantasmas){
-            // Fundo: o ultimo quadro do jogo
-            limparCenario();
-            reiniciarPosicoes(pacman, fantasmas);
-            comerPastilha(pacman);
-            
-            for(int i = 0;i < qnt_fantasmas;++i){
-                mapa[fantasmas[i].getY()][fantasmas[i].getX()] = fantasmas[i].getCor();
-            }
-            mapa[pacman.getY()][pacman.getX()] = 'c';
-            
-            renderizarCenario();
-            
-            // Menu por cima
-            tela.mostrarMenu(titulo, String.valueOf(pontos), String.valueOf(recorde));
-            
-            // Espera o S ou o N
-            while (true) {
-                if (tela.consumirPedidoDeJogarDeNovo()) {
-                    tela.esconderMenu();
-                    reiniciarPartida(pacman, fantasmas);
-                    return;
-                }
-                
-                if (tela.consumirPedidoDeSair()) {
-                    tela.esconderMenu();
-                    System.exit(0);
-                }
-                
-                try {
-                    Thread.sleep(50);
-                } catch (InterruptedException ex) {
-                    System.err.println("[menu]: " + ex);
-                }
-            }
-        }
-        
-	public static void main(String[] args) {
-            // Inicializa o personagem
-            Pacman pacman = new Pacman(pacmanSpawnX, pacmanSpawnY);
-            
-            // Inicializa o fantasma
-            Fantasma fantasmas[] = new Fantasma[qnt_fantasmas];
-            
-            fantasmas[0] = new FantasmaAzul(azulSpawnX, azulSpawnY);
-            fantasmas[1] = new FantasmaVermelho(vermelhoSpawnX, vermelhoSpawnY);
-            fantasmas[2] = new FantasmaRosa(rosaSpawnX, rosaSpawnY);
-            
-            // Inicializa o cenario
-            restaurarCenario();
-            comerPastilha(pacman);
-            
-            // Menu de inicio: mostra o mapa e espera o ENTER
-            telaDeInicio();
-            
-            // Loop principal
-            
-            boolean jogando = true;
-            
-            while(jogando) { 
-                int y = pacman.getY();
-                int x = pacman.getX();
-                
-                // Fantasma assustado vira minusculo no mapa
-                for(int i = 0;i < qnt_fantasmas;++i){
-                    int x_fantasma = fantasmas[i].getX();
-                    int y_fantasma = fantasmas[i].getY();
-                    
-                    if (passosAssustados > 0) {
-                        mapa[y_fantasma][x_fantasma] = 'x';
-                    } else {
-                        mapa[y_fantasma][x_fantasma] = fantasmas[i].getCor();
-                    }
-                }
-           
-                // Incluir pacman no mapa
-                mapa[y][x] = 'c';
-                
-                // Renderizar cenario
-                quadroAtual++;
-                renderizarCenario();
-                
-                // Limpar cenario
-                limparCenario();
-                
-                // Reinicio pedido pelo jogador
-                if (tela.consumirPedidoDeReinicio()) {
-                    reiniciarPartida(pacman, fantasmas);
-                    continue;
-                }
-                
-                // A espera determina o FPS (muda com + e -)
-                try {
-                    Thread.sleep(esperaEntreQuadros);
-                } catch (InterruptedException ex) {
-                    System.err.println("[main]: "+ex);
-                }         
-                
-                // Pausado ou esperando a vida seguinte: ninguem anda
-                if (tela.isPausado()) {
-                    continue;
-                }
-                
-                if (passosDeEspera > 0) {
-                    esperarSeMorreu(pacman, fantasmas);
-                    continue;
-                }
 
-                // Input do usuario
-                char tecla = tela.getTecla();
-                
-                if(tecla == 'w') {
-                    pacman.setDirecao('w');                       
-                } else if (tecla == 's') {  
-                    pacman.setDirecao('s');
-                } else if (tecla == 'a') {      
-                    pacman.setDirecao('a');                      
-                } else if (tecla == 'd') {
-                    pacman.setDirecao('d'); 
-                }       
-                
-                tela.limparTecla();
-                
-                // Movimento do pacman e pastilha comida
+        // O relógio da partida e as ações de menu rodam na mesma fila de eventos do Swing.
+        static void avancarQuadro(Pacman pacman, Fantasma[] fantasmas) {
+            boolean inicioDoPasso = pulsoDoPasso == 0;
+            pulsoDoPasso = (pulsoDoPasso + 1) % PassoNaGrade.PULSOS_PACMAN;
+            boolean fimDoPasso = pulsoDoPasso == 0;
+            if (inicioDoPasso) quadroAtual++;
+            if (passosDeEspera > 0) {
+                if (fimDoPasso) esperarSeMorreu(pacman, fantasmas);
+                if (inicioDoPasso || fimDoPasso) renderizarCenario(pacman, fantasmas);
+                return;
+            }
+
+            if (inicioDoPasso) {
+                char direcao = tela.consumirDirecao();
+                if (direcao != ' ') pacman.setDirecao(direcao);
                 moverPacman(pacman);
-                direcaoPacmanAtual = pacman.getDirecao();
-                comerPastilha(pacman);
-                
-                // Movimento dos fantasmas: so anda quando o contador chega.
-                // Quanto mais pastilhas o pacman comeu, mais rapido eles vao.
-                acelerarSePreciso();
-                
-                contadorDeVelocidade++;
-                
-                if (contadorDeVelocidade >= quadrosPorMovimento) {
-                    contadorDeVelocidade = 0;
-                    
-                    for(int i = 0;i < qnt_fantasmas;++i){
-                        fantasmas[i].andar(mapaPadrao, pacman.getX(), pacman.getY());
-                        atravessarTunel(fantasmas[i]);
-                        direcaoFantasmasAtual[i] = fantasmas[i].getDirecao();
-                    }
+                comerPastilha(pacman, fantasmas);
+            }
+            pacman.passo.avancar(PassoNaGrade.RITMO_PACMAN);
+            int pontosAntesDosFantasmas = pontos;
+            Fantasma contato = moverFantasmas(pacman, fantasmas);
+            if (contato != null) {
+                if (--vidas <= 0) {
+                    encerrarPartida("Fim de jogo", pacman, fantasmas);
+                    return;
                 }
-                
-                if (passosAssustados > 0) {
-                    passosAssustados--;
-                    
-                    if (passosAssustados == 0) {
-                        for(int i = 0;i < qnt_fantasmas;++i){
-                            fantasmas[i].pararDeAssustar();
-                        }
-                    }
+                reiniciarPosicoes(pacman, fantasmas);
+                passosDeEspera = PASSOS_DE_ESPERA;
+            }
+            if (fimDoPasso) {
+                atualizarPoder(fantasmas);
+                if (pastilhas == 0 && !avancarFase(pacman, fantasmas)) {
+                    encerrarPartida("Você venceu!", pacman, fantasmas);
+                    return;
                 }
-                
-                // Colisao
-                int pego = fantasmaNaCelula(pacman, fantasmas);
-                
-                if (pego >= 0) {
-                    if (passosAssustados > 0) {
-                        // Fantasma assustado pode ser comido: ganha pontos e volta para casa
-                        pontos += 200;
-                        if (pego == 0) {
-                            fantasmas[0].posicionar(azulSpawnX, azulSpawnY);
-                        } else if (pego == 1) {
-                            fantasmas[1].posicionar(vermelhoSpawnX, vermelhoSpawnY);
-                        } else {
-                            fantasmas[2].posicionar(rosaSpawnX, rosaSpawnY);
-                        }
-                    } else {
-                        // O pacman perde uma vida
-                        vidas--;
-                        
-                        if (vidas <= 0) {
-                            fimDeJogo(pacman, fantasmas);
-                            continue;
-                        } else {
-                            reiniciarPosicoes(pacman, fantasmas);
-                            
-                            // Um tempo para o jogador ver que perdeu a vida
-                            passosDeEspera = PASSOS_DE_ESPERA;
-                        }
-                    }
-                }
-                
-                // Vitoria: acabaram as pastilhas
-                if (pastilhas <= 0) {
-                    vitoria(pacman, fantasmas);
-                }
-                
+            }
+            if (inicioDoPasso || fimDoPasso || contato != null || pontos != pontosAntesDosFantasmas) {
+                renderizarCenario(pacman, fantasmas);
+            } else {
+                tela.atualizarAtores(pacman, fantasmas, false);
+            }
         }
-    }
-    
+
+        public static void main(String[] args) {
+            EventQueue.invokeLater(() -> {
+                Pacman pacman = new Pacman(pacmanSpawnX, pacmanSpawnY);
+                Fantasma[] fantasmas = criarFantasmas();
+                tela = new JogoTela(altura, largura);
+                Runnable reiniciar = () -> {
+                    reiniciarPartida(pacman, fantasmas);
+                    renderizarCenario(pacman, fantasmas);
+                };
+                reiniciar.run();
+                tela.prepararPartida(() -> avancarQuadro(pacman, fantasmas), reiniciar);
+            });
+        }
+
     // Quantos passos o jogador espera depois de perder uma vida
     static int passosDeEspera = 0;
     
@@ -682,4 +415,3 @@ public class Aula3Application {
         }
     }
 }
-               
