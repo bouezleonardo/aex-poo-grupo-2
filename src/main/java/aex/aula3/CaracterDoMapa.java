@@ -7,6 +7,7 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.Path2D;
 import javax.swing.JComponent;
 
 public class CaracterDoMapa extends JComponent {
@@ -69,18 +70,27 @@ public class CaracterDoMapa extends JComponent {
                 RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
         if (parede) {
+
             pintarParede(g2);
 
         } else if (caracter == 'c') {
+
             pintarPacman(g2);
 
+        } else if (caracter == 'a' || caracter == 'v'
+                || caracter == 'x') {
+
+            pintarFantasma(g2);
+
         } else {
+
             pintarTexto(g2);
         }
 
         g2.dispose();
     }
 
+    // DESENHO DO PAC-MAN
     private void pintarPacman(Graphics2D g2) {
 
         int margem = 2;
@@ -135,22 +145,22 @@ public class CaracterDoMapa extends JComponent {
 
         switch (Aula3Application.direcaoPacman) {
 
-            case 'd': // DIREITA
+            case 'd':
                 olhoX = x + tamanho * 5 / 7;
                 olhoY = y + tamanho / 5;
                 break;
 
-            case 'a': // ESQUERDA
+            case 'a':
                 olhoX = x + tamanho / 7;
                 olhoY = y + tamanho / 5;
                 break;
 
-            case 'w': // CIMA
+            case 'w':
                 olhoX = x + tamanho * 5 / 7;
                 olhoY = y + tamanho / 7;
                 break;
 
-            case 's': // BAIXO
+            case 's':
                 olhoX = x + tamanho * 5 / 7;
                 olhoY = y + tamanho * 5 / 7;
                 break;
@@ -169,6 +179,117 @@ public class CaracterDoMapa extends JComponent {
                 tamanhoOlho, tamanhoOlho);
     }
 
+    // DESENHO DOS FANTASMAS
+    private void pintarFantasma(Graphics2D g2) {
+
+        int tamanho = Math.min(larguraCelula, alturaCelula) - 3;
+
+        int x = (larguraCelula - tamanho) / 2;
+        int y = (alturaCelula - tamanho) / 2;
+
+        boolean assustado = caracter == 'x';
+
+        Color cor;
+
+        if (assustado) {
+
+            cor = new Color(70, 160, 255);
+
+        } else if (caracter == 'a') {
+
+            cor = new Color(30, 52, 255);
+
+        } else {
+
+            cor = new Color(255, 40, 40);
+        }
+
+        // Alterna as perninhas para dar movimento.
+        boolean passo = Aula3Application.animacaoFantasma;
+
+        Path2D corpo = new Path2D.Double();
+
+        corpo.moveTo(x, y + tamanho * 0.95);
+
+        corpo.lineTo(x, y + tamanho * 0.43);
+
+        corpo.curveTo(
+                x, y + tamanho * 0.18,
+                x + tamanho * 0.20, y,
+                x + tamanho * 0.50, y
+        );
+
+        corpo.curveTo(
+                x + tamanho * 0.80, y,
+                x + tamanho, y + tamanho * 0.18,
+                x + tamanho, y + tamanho * 0.43
+        );
+
+        corpo.lineTo(x + tamanho, y + tamanho * 0.95);
+
+        double alturaPe = passo ? 1.04 : 0.88;
+
+        for (int i = 0; i < 3; i++) {
+
+            double direita = x + tamanho - i * tamanho / 3.0;
+            double esquerda = x + tamanho - (i + 1) * tamanho / 3.0;
+            double meio = (direita + esquerda) / 2.0;
+
+            corpo.quadTo(
+                    meio, y + tamanho * alturaPe,
+                    esquerda, y + tamanho * 0.95
+            );
+        }
+
+        corpo.closePath();
+
+        g2.setColor(cor);
+        g2.fill(corpo);
+
+        // OLHOS
+        int olhoTamanho = Math.max(3, tamanho / 4);
+        int pupilaTamanho = Math.max(2, tamanho / 9);
+
+        int olhoY = y + tamanho / 3;
+
+        g2.setColor(Color.WHITE);
+
+        g2.fillOval(x + tamanho / 5, olhoY,
+                olhoTamanho, olhoTamanho);
+
+        g2.fillOval(x + tamanho * 3 / 5, olhoY,
+                olhoTamanho, olhoTamanho);
+
+        // PUPILAS
+        g2.setColor(new Color(20, 50, 150));
+
+        g2.fillOval(x + tamanho / 5 + olhoTamanho / 2,
+                olhoY + olhoTamanho / 3,
+                pupilaTamanho, pupilaTamanho);
+
+        g2.fillOval(x + tamanho * 3 / 5 + olhoTamanho / 2,
+                olhoY + olhoTamanho / 3,
+                pupilaTamanho, pupilaTamanho);
+
+        // BOCA DO FANTASMA ASSUSTADO
+        if (assustado) {
+
+            g2.setColor(Color.WHITE);
+
+            int bocaY = y + tamanho * 3 / 4;
+
+            for (int i = 0; i < 3; i++) {
+
+                int bocaX = x + tamanho / 4 + i * tamanho / 6;
+
+                g2.fillOval(bocaX, bocaY,
+                        Math.max(2, tamanho / 10),
+                        Math.max(2, tamanho / 10));
+            }
+        }
+    }
+
+    // DESENHO DAS PAREDES
     private void pintarParede(Graphics2D g2) {
 
         double espaco = Aula3Application.ESPACO_ENTRE_BLOCOS;
@@ -183,6 +304,7 @@ public class CaracterDoMapa extends JComponent {
                 Math.max(1, alturaCelula - sobraY * 2));
     }
 
+    // DESENHO DOS OUTROS CARACTERES
     private void pintarTexto(Graphics2D g2) {
 
         g2.setFont(fonte);

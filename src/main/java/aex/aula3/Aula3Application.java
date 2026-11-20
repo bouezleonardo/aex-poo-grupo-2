@@ -29,9 +29,12 @@ public class Aula3Application {
     static int pastilhas = 0;
 
     static final int PASSOS_DE_ESPERA = 3;
+    
+    static boolean animacaoFantasma = false;
 
     static int passosAssustados = 0;
     static final int PASSOS_ASSUSTADO = 20;
+    
 
     // ANIMACAO DO PAC-MAN
     static char direcaoPacman = 'a';
