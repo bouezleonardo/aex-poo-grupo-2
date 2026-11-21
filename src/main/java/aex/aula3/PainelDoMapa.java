@@ -63,11 +63,16 @@ final class PainelDoMapa extends JLayeredPane {
         }
         long instante = agora();
         long duracao = suave ? pulsoMs * 1_000_000L : 0;
+        int pulsosRestantes = Aula3Application.passosAssustados * PassoNaGrade.PULSOS_PACMAN
+                - Aula3Application.pulsoDoPasso;
+        int msRestantes = pulsosRestantes * pulsoMs;
+        char assustado = msRestantes > 0 && msRestantes <= 2000 && (2000 - msRestantes) / 250 % 2 == 0
+                ? 'b' : 'x';
         for (int i = 0; i < fantasmas.length; i++) {
             Fantasma f = fantasmas[i];
             if (f.foiComido()) atores[i].visivel = false;
             else atualizarAtor(atores[i], f.passo, f.getX(), f.getY(),
-                    f.isAssustado() ? 'x' : f.getCor(), f.getDirecao(), instante, duracao);
+                    f.isAssustado() ? assustado : f.getCor(), f.getDirecao(), instante, duracao);
         }
         atualizarAtor(atores[fantasmas.length], pacman.passo, pacman.getX(), pacman.getY(),
                 'c', pacman.getDirecao(), instante, duracao);

@@ -31,6 +31,7 @@ public class Sprites {
     public static final BufferedImage ROSA = fantasmaColorido(0xff95ca);
     static final int INTERVALO_MORDIDA_MS = 20;
     public static final BufferedImage ASSUSTADO = carregar("assustado.png");
+    private static final BufferedImage ASSUSTADO_BRANCO = criarAvisoDePoder();
     public static final BufferedImage PASTILHA = carregar("pastilha.png");
     public static final BufferedImage PODER = carregar("poder.png");
 
@@ -115,12 +116,27 @@ public class Sprites {
 
     // FANTASMA conforme o tipo ('v', 'a', 'r', 'l', 'x') e a direcao.
     // O corpo e igual para todo lado; so os olhos mudam de lado.
+    private static BufferedImage criarAvisoDePoder() {
+        if (ASSUSTADO == null) return null;
+        BufferedImage imagem = new BufferedImage(ASSUSTADO.getWidth(), ASSUSTADO.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < imagem.getHeight(); y++) {
+            for (int x = 0; x < imagem.getWidth(); x++) {
+                int pixel = ASSUSTADO.getRGB(x, y);
+                int azul = pixel & 255, vermelho = (pixel >>> 16) & 255;
+                int cor = azul > vermelho ? 0xFFF8EA : 0x842638;
+                imagem.setRGB(x, y, (pixel & 0xFF000000) | cor);
+            }
+        }
+        return imagem;
+    }
+
     public static BufferedImage fantasma(char tipo, char direcao) {
         return switch (tipo) {
             case 'v' -> direcao == 'a' ? VERMELHO_ESQUERDA : VERMELHO;
             case 'a' -> direcao == 'a' ? AZUL_ESQUERDA : AZUL;
             case 'r' -> direcao == 'a' ? ROSA_ESQUERDA : ROSA;
             case 'l' -> direcao == 'd' ? LARANJA_DIREITA : LARANJA;
+            case 'b' -> ASSUSTADO_BRANCO;
             default -> ASSUSTADO;
         };
     }
@@ -136,6 +152,7 @@ public class Sprites {
                 case 'a' -> CaracterDoMapa.COR_AZUL;
                 case 'r' -> CaracterDoMapa.COR_ROSA;
                 case 'l' -> CaracterDoMapa.COR_LARANJA;
+                case 'b' -> Color.WHITE;
                 default -> CaracterDoMapa.COR_ASSUSTADO;
             };
             pintarFantasma(g2, cor, largura, altura);
