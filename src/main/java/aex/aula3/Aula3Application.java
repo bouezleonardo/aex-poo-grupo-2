@@ -243,7 +243,7 @@ public class Aula3Application {
         // MOVE O PACMAN, ANDANDO SOZINHO NA DIRECAO ATUAL
         // No tunel, entrar por um lado sai pelo outro.
         static void moverPacman(Pacman pacman){
-            Point destino = Labirinto.destino(mapaDaFase(), pacman.getX(), pacman.getY(), pacman.getDirecao());
+            Point destino = pacman.proximoDestino(mapaDaFase());
             if (destino != null) {
                 int x = pacman.getX(), y = pacman.getY();
                 pacman.setPosicao(destino.x, destino.y);
@@ -362,8 +362,7 @@ public class Aula3Application {
             }
 
             if (inicioDoPasso) {
-                char direcao = tela.consumirDirecao();
-                if (direcao != ' ') pacman.setDirecao(direcao);
+                pacman.pedirDirecao(tela.consumirDirecao());
                 moverPacman(pacman);
                 comerPastilha(pacman, fantasmas);
             }

@@ -1,5 +1,7 @@
 package aex.aula3;
 
+import java.awt.Point;
+
 /**
  *
  * @author leobo
@@ -12,6 +14,7 @@ public class Pacman {
 
     // DIRECAO ATUAL (pode ser 'w', 's', 'a' ou 'd')
     private char direcao = 'a';
+    private char direcaoPedida = ' ';
 
     // CONSTRUTOR:
     public Pacman(int x, int y) {
@@ -19,15 +22,29 @@ public class Pacman {
         this.y = y;
     }
 
-    // GUARDA A DIRECAO PEDIDA PELO JOGADOR
+    // Define a direção atual e descarta a curva pendente, inclusive no renascimento.
     public void setDirecao(char direcao) {
         if (direcao == 'w' || direcao == 's' || direcao == 'a' || direcao == 'd') {
             this.direcao = direcao;
+            direcaoPedida = ' ';
         }
     }
 
     public char getDirecao() {
         return direcao;
+    }
+
+    void pedirDirecao(char pedido) {
+        if (pedido != ' ') direcaoPedida = pedido;
+    }
+
+    Point proximoDestino(char[][] mapa) {
+        Point curva = Labirinto.destino(mapa, x, y, direcaoPedida);
+        if (curva != null) {
+            setDirecao(direcaoPedida);
+            return curva;
+        }
+        return Labirinto.destino(mapa, x, y, direcao);
     }
 
     // COLOCA O PACMAN DIRETO NA POSICAO PEDIDA

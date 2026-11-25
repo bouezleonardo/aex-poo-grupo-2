@@ -24,6 +24,37 @@ class MecanicasDoJogoTest {
     }
 
     @Test
+    void curvaAntecipadaAguardaAPrimeiraAbertura() {
+        Pacman pacman = new Pacman(3, 1);
+        pacman.setDirecao('d');
+        pacman.pedirDirecao('s');
+        for (int x = 4; x <= 6; x++) {
+            Aula3Application.moverPacman(pacman);
+            assertEquals(x, pacman.getX());
+            assertEquals(1, pacman.getY());
+            assertEquals('d', pacman.getDirecao());
+            pacman.pedirDirecao(' ');
+        }
+        Aula3Application.moverPacman(pacman);
+        assertEquals(6, pacman.getX());
+        assertEquals(2, pacman.getY());
+        assertEquals('s', pacman.getDirecao());
+    }
+
+    @Test
+    void comandoMaisRecenteSubstituiACurvaPendente() {
+        Pacman pacman = new Pacman(5, 1);
+        pacman.setDirecao('d');
+        pacman.pedirDirecao('s');
+        Aula3Application.moverPacman(pacman);
+        pacman.pedirDirecao('a');
+        Aula3Application.moverPacman(pacman);
+        assertEquals(5, pacman.getX());
+        assertEquals(1, pacman.getY());
+        assertEquals('a', pacman.getDirecao());
+    }
+
+    @Test
     void tunelLevaDeUmaPontaAOutraEPermiteComerNasDuas() {
         Pacman pacman = new Pacman(1, 12);
         for (int esperado : new int[]{0, 27}) {
