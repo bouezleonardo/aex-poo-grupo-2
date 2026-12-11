@@ -11,7 +11,11 @@ import java.awt.Rectangle;
 import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
 
-/** Ajusta o tabuleiro ao espaco disponivel e mantem o menu em uma camada acima. */
+/**
+ * Organiza as células, os personagens e o menu em camadas. O relógio de animação
+ * atualiza o desenho entre os pulsos da partida. Ao pausar, o painel congela
+ * seu tempo visual para que os personagens esperem junto com o jogador.
+ */
 final class PainelDoMapa extends JLayeredPane {
     private final JPanel grade;
     private final int linhas;

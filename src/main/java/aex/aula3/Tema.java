@@ -2,6 +2,10 @@ package aex.aula3;
 
 import java.awt.Color;
 
+/**
+ * Agrupa as cores de cada tema em uma paleta. Janela e tabuleiro consultam a mesma
+ * opção para desenhar paredes, contornos e destaques com cores coordenadas.
+ */
 enum Tema {
     CLASSICO("Clássico", 0x000000, 0x2255DD, 0x79A7FF, 0x11182A, 0xFFDC48),
     NEON("Néon violeta", 0x10091D, 0x62359E, 0xCE9CFF, 0x241634, 0xFFAEEC),

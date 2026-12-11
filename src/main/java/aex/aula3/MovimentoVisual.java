@@ -1,6 +1,10 @@
 package aex.aula3;
 
-/** Posições em células. O relógio vem do tabuleiro e para junto com a partida. */
+/**
+ * Interpola as posições enviadas pelo jogo para desenhar o personagem entre dois
+ * instantes. No túnel, considera a continuidade entre as bordas para que o desenho
+ * atravesse pela lateral em vez de passear pelo meio das paredes.
+ */
 final class MovimentoVisual {
     private double origemX, origemY, destinoX, destinoY;
     private long inicio, duracao;

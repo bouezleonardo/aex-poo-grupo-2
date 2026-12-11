@@ -1,5 +1,10 @@
 package aex.aula3;
 
+/**
+ * Guarda o nome e o desenho original de cada labirinto. O construtor transforma
+ * cada linha de texto em uma linha da matriz, que o jogo consulta como mapa[y][x].
+ * A ordem das constantes define a sequência de fases da partida.
+ */
 enum Fase {
     CLASSICO("Clássico",
         "############################",

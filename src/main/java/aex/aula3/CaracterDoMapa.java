@@ -11,17 +11,9 @@ import java.awt.image.BufferedImage;
 import javax.swing.JComponent;
 
 /**
- * Desenha UM caracter do mapa na tela.
- * 
- *
- * O porquê: alguns simbolos de parede (cantos, blocos) nao tem a mesma
- * largura dos outros na fonte, e o mapa saia torto. Aqui cada caracter
- * fica preso na sua celula, entao o alinhamento nunca depende da fonte.
- *
- * Caracteres de parede viran um retangulo com uma faixa escura em volta;
- * o resto e texto normal, centralizado na celula.
- * 
- * Nota importante: Essa classe a IA me ajudou, Então não entendo muito, Tinha falado a mesma coisa em um dos comentários da application.java
+ * Pinta uma célula do tabuleiro a partir do símbolo recebido da fase.
+ * Cada célula ocupa um retângulo fixo: assim, uma pastilha estreita e uma parede
+ * larga continuam alinhadas, independentemente da fonte escolhida.
  */
 public class CaracterDoMapa extends JComponent {
 
@@ -113,7 +105,7 @@ public class CaracterDoMapa extends JComponent {
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
                 RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
-        // Fundo sempre preto
+        // O fundo acompanha a paleta escolhida no menu.
         g2.setColor(tema.fundo);
         g2.fillRect(0, 0, larguraCelula, alturaCelula);
 
@@ -131,6 +123,15 @@ public class CaracterDoMapa extends JComponent {
             case 'o':
             case 'O':
                 pintarPastilha(g2);
+                break;
+            case 'C':
+                g2.scale(larguraCelula / 20.0, alturaCelula / 20.0);
+                g2.setColor(new Color(0x61C854));
+                g2.drawLine(6, 12, 12, 3);
+                g2.drawLine(14, 13, 12, 3);
+                g2.setColor(new Color(0xFF3452));
+                g2.fillOval(2, 10, 8, 8);
+                g2.fillOval(10, 11, 8, 8);
                 break;
             case '-':
                 pintarPorta(g2);

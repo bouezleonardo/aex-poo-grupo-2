@@ -2,6 +2,11 @@ package aex.aula3;
 
 import java.awt.Point;
 
+/**
+ * Reúne o estado e os movimentos que as quatro cores compartilham, como atravessar
+ * um corredor, fugir sob efeito da estrela e voltar à posição inicial. O jogo pode
+ * percorrer um único vetor de fantasmas: cada subclasse escolhe sua rota em andar.
+ */
 public class Fantasma {
     final PassoNaGrade passo = new PassoNaGrade();
     // LOCALIZACAO NA TELA:

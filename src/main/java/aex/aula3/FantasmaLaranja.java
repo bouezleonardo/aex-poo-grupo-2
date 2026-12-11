@@ -2,7 +2,11 @@ package aex.aula3;
 
 import java.awt.Point;
 
-/** Clyde persegue de longe e recua para o canto inferior esquerdo quando chega perto. */
+/**
+ * Muda de alvo conforme a distância pelos corredores. A menos de oito casas
+ * do Pac-Man, procura um canto acessível à esquerda, na parte inferior do mapa.
+ * Quando está assustado, usa as distâncias ao jogador para se afastar.
+ */
 public class FantasmaLaranja extends Fantasma {
     private static final int DISTANCIA_DE_RECUO = 8;
 

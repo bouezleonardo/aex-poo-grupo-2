@@ -2,7 +2,11 @@ package aex.aula3;
 
 import java.awt.Point;
 
-/** Pinky prepara uma emboscada no corredor para onde o Pac-Man esta indo. */
+/**
+ * Prepara uma emboscada projetando até quatro casas na direção do Pac-Man.
+ * Se houver uma parede no caminho, mira a última casa alcançável. Depois escolhe
+ * o próximo passo pelas distâncias até esse alvo.
+ */
 public class FantasmaRosa extends Fantasma {
     private static final int ANTECIPACAO = 4;
 

@@ -9,14 +9,9 @@ import java.io.InputStream;
 import javax.imageio.ImageIO;
 
 /**
- * Carrega as imagens dos personagens (pacman e fantasmas) e gira
- * conforme a direcao em que cada um esta andando.
- *
- * As imagens estao em src/main/resources/sprites/. Se alguma nao for
- * encontrada, devolve null e o CaracterDoMapa desenha o vetor de antes.
- *
- * O Pac-Man e os fantasmas vermelho, azul e rosa olham para a direita
- * nos PNGs originais. O laranja olha para a esquerda.
+ * Prepara as imagens usadas no tabuleiro. Reaproveita a imagem-base dos fantasmas
+ * para gerar cores e orientações e escolhe o quadro da mordida do Pac-Man.
+ * As variações ficam prontas para uso durante o desenho de cada quadro.
  */
 public class Sprites {
 

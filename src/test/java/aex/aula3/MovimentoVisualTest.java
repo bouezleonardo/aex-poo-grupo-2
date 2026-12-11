@@ -3,6 +3,10 @@ package aex.aula3;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * Usa instantes de tempo controlados para conferir a interpolação dos personagens,
+ * a travessia pelas duas bordas do túnel e o reposicionamento imediato.
+ */
 class MovimentoVisualTest {
     @Test
     void interpolaCadaFracaoDoPassoDoFantasmaInclusiveNoTunel() {

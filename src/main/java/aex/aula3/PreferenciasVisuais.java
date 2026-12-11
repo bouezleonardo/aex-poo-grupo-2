@@ -10,6 +10,11 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Properties;
 
+/**
+ * Agrupa tema, movimento suave e tela cheia em um único valor. Salva as escolhas
+ * em um arquivo de propriedades e fornece valores padrão para abrir o jogo
+ * na primeira partida.
+ */
 record PreferenciasVisuais(Tema tema, boolean suave, boolean telaCheia) {
     static final PreferenciasVisuais PADRAO = new PreferenciasVisuais(Tema.CLASSICO, true, false);
 

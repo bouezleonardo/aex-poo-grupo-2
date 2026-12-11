@@ -3,7 +3,9 @@ package aex.aula3;
 import java.awt.Point;
 
 /**
- *
+ * Guarda a posição, a direção atual e a próxima curva pedida pelo jogador.
+ * Se você apertar para cima um pouco antes da esquina, o pedido fica guardado:
+ * o Pac-Man segue em frente e vira na primeira casa que permite a curva.
  * @author leobo
  */
 public class Pacman {

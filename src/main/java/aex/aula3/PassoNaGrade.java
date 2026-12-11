@@ -1,7 +1,10 @@
 package aex.aula3;
 
-/** Progresso entre dois centros de célula. Uma casa leva 4 pulsos para o Pac-Man,
- * 5 para um fantasma, inclusive durante o poder da pastilha. */
+/**
+ * Representa o avanço entre os centros de duas casas. O Pac-Man completa o trecho
+ * em quatro pulsos e um fantasma em cinco. As posições intermediárias permitem
+ * detectar um encontro no corredor mesmo antes de alguém chegar à próxima casa.
+ */
 final class PassoNaGrade {
     private static final int CASA = 80;
     static final int PULSOS_PACMAN = 4;

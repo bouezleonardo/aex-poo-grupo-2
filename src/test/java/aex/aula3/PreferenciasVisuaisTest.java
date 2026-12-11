@@ -6,6 +6,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * Confere os valores da primeira partida, a leitura das preferências salvas
+ * e a recuperação quando o arquivo contém um tema desconhecido.
+ */
 class PreferenciasVisuaisTest {
     @TempDir Path pasta;
 

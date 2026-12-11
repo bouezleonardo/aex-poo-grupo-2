@@ -1,14 +1,11 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package aex.aula3;
 
 import java.awt.Point;
 
 /**
- *
- * @author leobo
+ * Guarda a direção bloqueada e conta as visitas às células. Quando fica preso,
+ * usa essa memória para experimentar outras saídas antes de retomar a perseguição.
+ * Até fantasma precisa lembrar que já tentou aquela porta.
  */
 public class FantasmaAzul extends Fantasma {
 

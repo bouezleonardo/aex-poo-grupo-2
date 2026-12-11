@@ -8,6 +8,11 @@ import java.nio.file.Path;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
+/**
+ * Liga o teclado, os menus e o placar às ações da partida. O temporizador do Swing
+ * agenda cada pulso na mesma fila que recebe os cliques. Ao pausar, a janela guarda
+ * o atraso restante, para que continuar retome o passo no momento certo.
+ */
 public class JogoTela {
     public static final double ESCALA_PADRAO = 2.0;
     public static final double LARGURA_EXTRA = 1.4;
@@ -26,6 +31,8 @@ public class JogoTela {
     private final Font fonte = new Font(Font.SANS_SERIF, Font.PLAIN, 15);
     private final Timer passos;
     private Runnable reiniciar;
+    private Runnable pularFase;
+    private boolean temProximaFase;
     private char tecla = ' ';
     private Menu menu = Menu.INICIO;
     private final Path arquivoPreferencias = Path.of(System.getProperty("user.home"), ".pacman2", "visual.properties");
@@ -77,7 +84,8 @@ public class JogoTela {
         janela.setVisible(true);
     }
 
-    void prepararPartida(Runnable avancar, Runnable reiniciar) {
+    void prepararPartida(Runnable avancar, Runnable reiniciar, Runnable pularFase) {
+        this.pularFase = pularFase;
         this.reiniciar = reiniciar;
         passos.addActionListener(e -> {
             if (menu != Menu.JOGO) return;
@@ -208,6 +216,12 @@ public class JogoTela {
         JPanel itens = cartao("Partida pausada");
         JButton continuar = botao(itens, "Continuar", () -> jogar(restanteMs), true);
         botao(itens, "Configurações", () -> mostrarConfiguracoes(Menu.CONFIG_PAUSA), false);
+        JButton pular = botao(itens, "Pular fase", () -> {
+            tecla = ' ';
+            pularFase.run();
+            jogar(Aula3Application.duracaoPulsoMs());
+        }, false);
+        pular.setEnabled(temProximaFase);
         botao(itens, "Reiniciar partida", this::novaPartida, false);
         exibir(Menu.PAUSA, itens, continuar);
     }
@@ -423,6 +437,7 @@ public class JogoTela {
         estado.setText(perdeuVida ? "−1 vida" : poder > 0 ? segundos + " s" : "—");
     }
     public void setFase(int fase, int total, String nome) {
+        temProximaFase = fase < total;
         titulo.setText("Fase " + fase + "/" + total + "  ·  " + nome);
     }
 

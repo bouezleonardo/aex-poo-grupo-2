@@ -1,26 +1,12 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package aex.aula3;
 
 import java.awt.Point;
 
 /**
- *
+ * Persegue o Pac-Man tentando primeiro reduzir a distância horizontal e depois
+ * a vertical. Quando a rota direta falha, registra visitas para contornar obstáculos
+ * e voltar à perseguição assim que encontrar passagem.
  * @author leobo
- *
- * O vermelho persegue o pacman direto: tenta andar na horizontal e, se nao
- * der, na vertical.
- *
- * O problema era o cenario da casa dos fantasmas: com o pacman logo abaixo,
- * o passo vertical sempre acerta a parede, e o passo horizontal leva ele de
- * um lado para o outro dentro da casa (12,13 -> 13,13 -> 12,13...). Ele nunca
- * achava a saida que fica no topo (13,9).
- *
- * Solucao: quando ele fica travado, passa a "contornar" - anda pela saida
- * livre que ainda nao visitou - e continua contornando por alguns passos,
- * em vez de voltar a perseguir no meio do caminho.
  */
 public class FantasmaVermelho extends Fantasma {
 

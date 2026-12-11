@@ -4,6 +4,11 @@ import java.awt.Point;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 
+/**
+ * Centraliza as regras de passagem entre casas, inclusive a travessia do túnel.
+ * Para planejar uma rota, calcula as distâncias a partir do alvo por busca em largura:
+ * cada corredor acessível recebe o número de passos necessários para chegar lá.
+ */
 final class Labirinto {
     static final char[] DIRECOES = {'w', 'a', 's', 'd'};
 

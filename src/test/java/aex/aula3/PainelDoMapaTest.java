@@ -12,6 +12,10 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * Confere se o tabuleiro continua visível ao abrir o menu e ao redimensionar
+ * o painel. Verificar os cantos ajuda a detectar células encobertas ou fora da área.
+ */
 class PainelDoMapaTest {
     @Test
     void mapaContinuaVisivelComMenuEAoRedimensionar() throws Exception {

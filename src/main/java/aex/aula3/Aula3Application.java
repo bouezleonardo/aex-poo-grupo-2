@@ -4,10 +4,15 @@ import java.awt.EventQueue;
 import java.awt.Point;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
+/**
+ * Coordena a partida. A cada tick, ele le a direção pedida, move os personagens
+ * e resolve coletas e colisões antes de atualizar o placar. Ao mudar de fase, restaura
+ * o labirinto e as posições iniciais, preservando o progresso da partida.
+ */
 @SpringBootApplication
 
 public class Aula3Application {
-        // As vidas que o bro tem
+        // Vidas restantes nesta partida.
         static int vidas = 3;
         
         // Tamanho do mapa
@@ -18,18 +23,18 @@ public class Aula3Application {
         
         // Pastilhas que JA foram comidas. Sem isso, o mapa era recriado a
         // cada quadro e a pastilha voltava: dava para ficar parado ganhando
-        // pontos para sempre, Muito paia
+        // pontos para sempre (farmar ponto, que aura)
         
         static boolean[][] comido = new boolean[altura][largura];
              
         // Tela do jogo
         static JogoTela tela;
         
-        // Posicao de spawn do pacomano
+        // Casa inicial do Pac-Man e local onde aparece a cereja.
         static final int pacmanSpawnX = 13;
         static final int pacmanSpawnY = altura/2+7;
         
-        // Area que os fantasmas spawna
+        // Cada cor volta à sua própria casa depois que o jogador perde uma vida.
         static final int azulSpawnX = 13;
         static final int azulSpawnY = 12;
         static final int vermelhoSpawnX = 13;
@@ -54,6 +59,9 @@ public class Aula3Application {
         
         // Pastilhas que faltam comer
         static int pastilhas = 0;
+        static int totalPastilhas, tempoCerejaMs;
+        static boolean cerejaApareceu;
+        static int valorFantasma = 200;
         
         // Quantos quadros o jogo fica parado depois de perder uma vida
         static final int PASSOS_DE_ESPERA = 3;
@@ -103,11 +111,8 @@ public class Aula3Application {
         // Como a pastilha aparece na janela
         static final char DESENHO_PASTILHA = (char) 183; // '·' pelo codigo, sem depender da codificacao
         static final char DESENHO_PASTILHA_ESPECIAL = 'O';
-        
-        // Desenho das paredes. (Essa parte ai foi a Ia que fez, mas deu muito errado então eu criei uma forma de desligar, e tentar fazer algo com isso depois
-        // false = Paredes padrões com #
-        // true  = Paredes mais bonitinhas
-        static final boolean PAREDES_DESENHADAS = false;
+       
+        static final boolean PAREDES_DESENHADAS = false; // Nunca deixe true. por favor :pray:
         
         // Espaco entre os blocos da parede, quando PAREDES_DESENHADAS = true.
         // 0 desenha o bloco cheio; ate 0.35 deixa uma faixa entre as paredes.
@@ -227,6 +232,7 @@ public class Aula3Application {
                     } else if (simbolo == PASTILHA_ESPECIAL && piscarEspecial()) {
                         simbolo = 'O'; // Segundo quadro da textura do poder.
                     }
+                    if (tempoCerejaMs > 0 && x == pacmanSpawnX && y == pacmanSpawnY) simbolo = 'C';
                     mapaStr.append(simbolo);
                 }
                 mapaStr.append('\n');
@@ -255,6 +261,10 @@ public class Aula3Application {
             int x = pacman.getX();
             int y = pacman.getY();
             
+            if (tempoCerejaMs > 0 && x == pacmanSpawnX && y == pacmanSpawnY) {
+                pontos += 500;
+                tempoCerejaMs = 0;
+            }
             if (mapa[y][x] == PASTILHA) {
                 mapa[y][x] = ' ';
                 comido[y][x] = true;
@@ -267,6 +277,7 @@ public class Aula3Application {
                 pastilhas--;
                 
                 // Pastilha grande assusta os fantasmas
+                valorFantasma = 200;
                 passosAssustados = PASSOS_ASSUSTADO;
                 for (Fantasma fantasma : fantasmas) fantasma.assustar();
             }
@@ -284,7 +295,9 @@ public class Aula3Application {
                 double dy = fantasma.passo.y(fantasma.getY()) - py;
                 if (dx * dx + dy * dy <= 0.55 * 0.55) {
                     if (fantasma.isAssustado()) {
-                        pontos += 200;
+                        // A estrela seguinte reinicia a sequência de 200, 400, 800 e 1600 pontos.
+                        pontos += valorFantasma;
+                        valorFantasma = Math.min(1600, valorFantasma * 2);
                         fantasma.serComido();
                     } else {
                         contato = fantasma;
@@ -325,7 +338,7 @@ public class Aula3Application {
         }
 
         static boolean avancarFase(Pacman pacman, Fantasma[] fantasmas) {
-            if (pastilhas != 0 || indiceFase + 1 >= FASES.length) return false;
+            if (indiceFase + 1 >= FASES.length) return false;
             indiceFase++;
             iniciarFase(pacman, fantasmas);
             return true;
@@ -338,6 +351,9 @@ public class Aula3Application {
             for (Fantasma fantasma : fantasmas) fantasma.pararDeAssustar();
             
             restaurarCenario();
+            totalPastilhas = pastilhas;
+            tempoCerejaMs = 0;
+            cerejaApareceu = false;
             reiniciarPosicoes(pacman, fantasmas);
             comerPastilha(pacman, fantasmas);
         }
@@ -351,6 +367,7 @@ public class Aula3Application {
 
         // O relógio da partida e as ações de menu rodam na mesma fila de eventos do Swing.
         static void avancarQuadro(Pacman pacman, Fantasma[] fantasmas) {
+            tempoCerejaMs = Math.max(0, tempoCerejaMs - duracaoPulsoMs());
             boolean inicioDoPasso = pulsoDoPasso == 0;
             pulsoDoPasso = (pulsoDoPasso + 1) % PassoNaGrade.PULSOS_PACMAN;
             boolean fimDoPasso = pulsoDoPasso == 0;
@@ -365,6 +382,11 @@ public class Aula3Application {
                 pacman.pedirDirecao(tela.consumirDirecao());
                 moverPacman(pacman);
                 comerPastilha(pacman, fantasmas);
+            }
+            // A marca continua ativa depois da coleta ou do tempo esgotado: uma cereja por fase.
+            if (!cerejaApareceu && pastilhas <= totalPastilhas / 2) {
+                cerejaApareceu = true;
+                tempoCerejaMs = 8000;
             }
             pacman.passo.avancar(PassoNaGrade.RITMO_PACMAN);
             int pontosAntesDosFantasmas = pontos;
@@ -401,7 +423,9 @@ public class Aula3Application {
                     renderizarCenario(pacman, fantasmas);
                 };
                 reiniciar.run();
-                tela.prepararPartida(() -> avancarQuadro(pacman, fantasmas), reiniciar);
+                tela.prepararPartida(() -> avancarQuadro(pacman, fantasmas), reiniciar, () -> {
+                    if (avancarFase(pacman, fantasmas)) renderizarCenario(pacman, fantasmas);
+                });
             });
         }
 
